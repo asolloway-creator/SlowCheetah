@@ -73,11 +73,20 @@ export default function QuotesRail({
   busy?: boolean;
 }) {
   const noun = periodNoun(plan);
+  // Where the list sits above the form (a narrow window, a phone) it folds
+  // away behind its heading; beside the form it's always open (the fold button
+  // only shows when it's stacked: see .pipe-fold).
+  const [open, setOpen] = useState(false);
   const head = compact ? (
     <div className="pipe-head">
       <h2 id="pipe-h" className="app-label">
         Open quotes{quotes.length > 0 && <span className="app-count">{quotes.length}</span>}
       </h2>
+      {quotes.length > 0 && (
+        <button type="button" className="pipe-fold btn-text" aria-expanded={open} aria-controls="pipe-body" onClick={() => setOpen((v) => !v)}>
+          {open ? 'Hide' : 'Show'}
+        </button>
+      )}
     </div>
   ) : (
     <div className="pipe-head">
@@ -131,9 +140,15 @@ export default function QuotesRail({
     else if (p.kicker.nextTier) sum += ` ${fmtRev(plan, p.kicker.toNextTierArr)} more new ${revWord(plan)} unlocks your Quarterly Bonus.`;
   }
 
+  // Picking a quote closes the fold, so the form it opens is what you see.
+  const pick = (q: Quote) => {
+    setOpen(false);
+    onOpen(q);
+  };
   return (
-    <section className="pipe" aria-labelledby="pipe-h">
+    <section className={`pipe${open ? ' is-open' : ''}`} aria-labelledby="pipe-h">
       {head}
+      <div id="pipe-body" className="pipe-body">
       <ul className="pipe-list">
         {groupByAccount(quotes, accounts).map((g) =>
           g.account ? (
@@ -144,7 +159,7 @@ export default function QuotesRail({
               plan={plan}
               ptd={ptd}
               activeId={activeId}
-              onOpen={onOpen}
+              onOpen={pick}
               onWon={onWon}
               onLost={onLost}
               onRemove={onRemove}
@@ -160,7 +175,7 @@ export default function QuotesRail({
               plan={plan}
               pay={calc(plan, g.quotes[0].deal, ptd)}
               active={g.quotes[0].id === activeId}
-              onOpen={onOpen}
+              onOpen={pick}
               onWon={onWon}
               onLost={onLost}
               onRemove={onRemove}
@@ -170,6 +185,7 @@ export default function QuotesRail({
         )}
       </ul>
       <p className="pipe-sum">{sum}</p>
+      </div>
     </section>
   );
 }

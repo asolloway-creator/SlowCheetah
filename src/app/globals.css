@@ -1704,12 +1704,12 @@ main.app { padding-bottom: 56px; }
 /* The card goes by its own width, not the window's: beside the open quotes
    and the result card it can be under 500px on a laptop. A head (a label with
    a switch or a hint) wraps instead of running into the next column, and under
-   520px each line stacks its amount over its discount, so the per month /
-   per year switch has the whole width. */
+   470px (of its own width, padding out) each line stacks its amount over its
+   discount, so the per month / per year switch has the whole width. */
 .deal.is-compact { container: deal / inline-size; }
 .deal-row .field-head { flex-wrap: wrap; row-gap: 4px; }
 .deal-row .field-hint { flex: 0 1 auto; min-width: 0; }
-@container deal (max-width: 520px) {
+@container deal (max-width: 470px) {
   .deal-row { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
   .deal-row > .field:nth-child(2) { max-width: 50%; }
   .deal-row .field-hint { flex: 1 1 100%; text-align: left; }
@@ -2289,7 +2289,18 @@ main.app { padding-bottom: 56px; }
 @container (max-width: 1150px) {
   .ds.is-app .ds-grid { grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: auto auto auto; grid-template-areas: "rail rail" "main aside" "after after"; row-gap: 16px; }
   .ds.is-app.no-rail .ds-grid { grid-template-rows: auto auto; grid-template-areas: "main aside" "after after"; }
+  /* The open quotes sit above the form here, so they fold behind their heading. */
+  .ds.is-app .pipe-fold { display: inline-flex; }
+  .ds.is-app .pipe:not(.is-open) .pipe-body { display: none; }
 }
+/* One column once the room is under 860px, however the window got that small
+   (these come after the steps above, so they win; the viewport queries they
+   replace lost to them on a phone). */
+@container (max-width: 860px) {
+  .ds.is-app .ds-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "rail" "main" "aside" "after"; }
+  .ds.is-app.no-rail .ds-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "main" "aside" "after"; }
+}
+.pipe-fold { display: none; }
 .as-deal-link { color: inherit; text-decoration: none; background-image: linear-gradient(var(--line-2), var(--line-2)); background-size: 100% 1px; background-position: 0 100%; background-repeat: no-repeat; }
 .as-deal-link:hover { background-image: linear-gradient(var(--ink), var(--ink)); }
 .as-deal-link:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 3px; }
