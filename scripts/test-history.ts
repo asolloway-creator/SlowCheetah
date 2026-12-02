@@ -3,7 +3,7 @@
 // Run: npx tsx scripts/test-history.ts
 import { DEMO_PLAN, type CompPlan, type Opening } from '@/lib/calc';
 import type { DealRow } from '@/lib/queries';
-import { atDay, buildPeriods, curveOf, goalFor, periodKeyOfDay, periodStartOfKey, planAtGoal, type GoalRow } from '@/lib/history';
+import { buildPeriods, goalFor, periodKeyOfDay, periodStartOfKey, planAtGoal, type GoalRow } from '@/lib/history';
 
 let pass = 0;
 let fail = 0;
@@ -65,18 +65,6 @@ const opening: Opening = { periodKey: '2026-12', credit: 7000, quarterKey: '2026
 const ps3 = buildPeriods(plan, deals, goals, opening, NY, today);
 check('a saved starting point counts toward its period', ps3[2].credit === 7000 && ps3[2].before === 7000);
 check('and not toward any other', ps3[1].before === 0);
-
-// The closing curve.
-const nov = ps[1];
-const c = curveOf(nov, NY);
-check('the curve has a point per deal, deal by deal', c.points.length === 3 && c.points.map((p) => p.at).join() === '30000,50000,54578', c.points.map((p) => p.at).join());
-check('the curve knows the period’s days', c.days === 30);
-check('the 30th is the last day of the curve', c.points[2].day === 29, String(c.points[2].day));
-check('the goal was not reached in November', c.crossedOn === null);
-const oct = curveOf({ ...ps[0], goal: 45000 }, NY);
-check('the curve names the day the goal was crossed', oct.crossedOn === '2026-10-20', String(oct.crossedOn));
-check('the line is a step line', atDay(c, 0, 5) === 30000 && atDay(c, 0, 10) === 30000 && atDay(c, 0, 11) === 50000 && atDay(c, 0, 0) === 0);
-check('a starting point is where the line begins', curveOf({ ...nov, before: 5000 }, NY).points[0].at === 35000);
 
 check('a quarter plan makes quarters', periodKeyOfDay('quarter', '2026-11-20') === '2026-Q4' && periodStartOfKey('2026-Q4') === '2026-10-01');
 check('a month key starts on the 1st', periodStartOfKey('2026-11') === '2026-11-01');

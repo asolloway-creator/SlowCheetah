@@ -2366,13 +2366,17 @@ main.app { padding-bottom: 56px; }
 @media (max-width: 600px) { .pt-q { min-width: 0; } .pt-table td.pt-q[data-label] { align-items: flex-start; } .pt-cell { text-align: right; } .pt-q .qb { margin-left: auto; } }
 
 /* Closed Won: the periods in one chart, then the one picked below it. */
-.cw { margin-bottom: 16px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); container: closed / inline-size; }
+.cw { margin-bottom: 16px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); }
 .cw-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
 .cw .ab-line { margin-top: 8px; }
 .cw .ab { margin-top: 10px; }
-.mc-wrap { margin-top: 14px; }
+.cw-body { display: grid; grid-template-columns: clamp(300px, calc(var(--n) * 128px), 620px) minmax(0, 1fr); gap: 28px; margin-top: 14px; align-items: start; }
+.cw-chart { position: sticky; top: 76px; min-width: 0; }
+@container (max-width: 1000px) { .cw-chart { position: static; } }
+@container (max-width: 1000px) { .cw-body { grid-template-columns: minmax(0, 1fr); } }
+.mc-wrap { margin-top: 0; }
 .mc-wrap.is-wide { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
-.mc { display: grid; grid-template-columns: repeat(var(--n), minmax(60px, 170px)); justify-content: start; }
+.mc { display: grid; grid-template-columns: repeat(var(--n), minmax(60px, 1fr)); }
 .mc-wrap.is-wide .mc { min-width: calc(var(--n) * 68px); }
 .mc-col { display: flex; flex-direction: column; align-items: center; padding: 8px 6px 8px; border-radius: 10px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .mc-col:hover { background: var(--paper); }
@@ -2381,10 +2385,13 @@ main.app { padding-bottom: 56px; }
 .mc-val { margin-bottom: 6px; font: 700 15px/1.2 var(--display); letter-spacing: -0.01em; color: var(--ink); }
 .mc-val.is-past { color: var(--green); }
 .mc-val.is-none { font: 500 12.5px/1.2 var(--ui); color: var(--ink-3); letter-spacing: 0; }
-.mc-plot { position: relative; width: 100%; height: 190px; }
+.mc-plot { position: relative; width: 100%; height: 240px; }
 .mc-stack { position: absolute; left: 22%; right: 22%; top: 0; bottom: 0; display: flex; flex-direction: column-reverse; justify-content: flex-start; gap: 2px; }
 .mc-seg { display: block; flex: none; height: var(--h); min-height: 2px; background: var(--ink); }
+.mc-seg { position: relative; }
 .mc-seg:last-child { border-radius: 4px 4px 0 0; }
+.mc-seg:hover { opacity: 0.8; }
+.mc-seg[data-tip]:hover::after { content: attr(data-tip); position: absolute; left: calc(100% + 10px); top: 50%; z-index: 6; transform: translateY(-50%); padding: 6px 10px; border-radius: 8px; background: var(--ink); color: var(--on-ink); font: 500 12.5px/1.3 var(--ui); white-space: nowrap; pointer-events: none; }
 .mc-seg.is-before { background: #8A7F6C; }
 .mc-seg.is-software { background: var(--red); }
 .mc-seg.is-services { background: #E58A7C; }
@@ -2403,7 +2410,8 @@ main.app { padding-bottom: 56px; }
 .mc-key.is-services { background: #E58A7C; }
 .mc-key.is-hardware { background: repeating-linear-gradient(135deg, var(--red) 0 2px, #F2B8AE 2px 5px); }
 
-.cw-detail { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.cw-detail { min-width: 0; container: closed / inline-size; }
+@container (max-width: 1000px) { .cw-detail { padding-top: 16px; border-top: 1px solid var(--line); } }
 .cw-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font: 650 17px/1.3 var(--ui); color: var(--ink); }
 .cw-now { font: 500 12.5px/1.3 var(--ui); color: var(--ink-3); }
 .cw-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 20px; margin: 12px 0 0; }
@@ -2433,28 +2441,10 @@ main.app { padding-bottom: 56px; }
 .cw-r-disc em { margin-left: 6px; font-style: normal; font-size: 12px; }
 .cw-r-earned { grid-area: earned; text-align: right; font-weight: 650; color: var(--green); }
 .cw-row .cd-actions { grid-area: act; }
-@media (max-width: 900px) {
+@container closed (max-width: 760px) {
   .cw-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name earned" "size size" "disc act"; }
 }
-@media (max-width: 600px) { .cw { padding: 14px; } .mc-plot { height: 150px; } }
-
-/* How a period was closed, day by day. */
-.cc { margin-top: 18px; }
-.cc-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
-.cc-sum { font: 650 14px/1.3 var(--ui); color: var(--ink); }
-.cc-sum.is-green { color: var(--green); }
-.cc-key { font: 500 12px/1.3 var(--ui); color: var(--ink-3); }
-.cc-key i { display: inline-block; width: 16px; margin-right: 6px; border-top: 2px solid #B4B2A9; vertical-align: 3px; }
-.cc-plot { position: relative; height: 150px; margin-top: 10px; }
-.cc-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.cc-base { stroke: #C3C2B7; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.cc-goalline { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
-.cc-markline { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.7; vector-effect: non-scaling-stroke; }
-.cc-ghost { fill: none; stroke: #B4B2A9; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.cc-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.cc-goal { position: absolute; right: 0; top: var(--y); padding: 0 4px; transform: translateY(-110%); background: var(--white); font: 500 12px/1.3 var(--ui); color: var(--ink-2); }
-.cc-dot { position: absolute; left: var(--x); top: var(--y); width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--white); }
-.cc-axis { display: flex; justify-content: space-between; margin-top: 6px; font: 500 11.5px/1.3 var(--ui); color: var(--ink-3); }
+@media (max-width: 600px) { .cw { padding: 14px; } .mc-plot { height: 170px; } }
 
 /* The pipeline table on a phone: each decision a card. */
 @media (max-width: 600px) {

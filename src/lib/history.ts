@@ -8,13 +8,12 @@ import {
 } from '@/lib/calc';
 import { periodTotals, rateLift, type Line, type PeriodTotals } from '@/components/discounts';
 import type { DealRow } from '@/lib/queries';
-import { dayInZone, daysBetween, nextPeriodStart } from '@/lib/rollover';
+import { dayInZone, nextPeriodStart } from '@/lib/rollover';
 
 /**
  * What the rep closed, period by period, against the goal each period was
  * set against. Pure: the page loads the deals and the goal history and this
- * lays them out, so the chart, the closing curve and the rows all read from
- * one place.
+ * lays them out, so the chart and the rows read from one place.
  */
 
 /** The goal in force for one period, as saved when the plan was. */
@@ -193,49 +192,3 @@ const avgOff = (lines: PeriodTotals['lines']): number => {
 
 /** The lines a period's discounts can fall on, in the order they're drawn. */
 export const LINE_ORDER: Line[] = ['software', 'services', 'hardware'];
-
-export type CurvePoint = {
-  /** Days into the period (0 is its first day). */
-  day: number;
-  /** Credit booked by the end of that day. */
-  at: number;
-  /** The deal that took it there, when it is one. */
-  name: string;
-  credit: number;
-  ymd: string;
-};
-
-export type Curve = {
-  /** Days in the period. */
-  days: number;
-  /** Cumulative credit, a point per deal, starting from what was booked before IOI. */
-  points: CurvePoint[];
-  /** The day the goal was first reached, if it was. */
-  crossedOn: string | null;
-};
-
-/** One period's cumulative credit through its days, deal by deal. */
-export function curveOf(bar: Pick<PeriodBar, 'start' | 'end' | 'rows' | 'before' | 'goal'>, timeZone: string): Curve {
-  const days = Math.max(1, daysBetween(bar.start, bar.end));
-  const sorted = [...bar.rows].sort((a, b) => a.created_at.localeCompare(b.created_at));
-  let run = bar.before;
-  let crossedOn: string | null = bar.before >= bar.goal && bar.goal > 0 ? bar.start : null;
-  const points: CurvePoint[] = sorted.map((d) => {
-    const ymd = dayInZone(d.created_at, timeZone);
-    run += d.quota_credit;
-    if (crossedOn === null && run >= bar.goal && bar.goal > 0) crossedOn = ymd;
-    return { day: Math.min(days - 1, Math.max(0, daysBetween(bar.start, ymd))), at: run, name: d.name, credit: d.quota_credit, ymd };
-  });
-  return { days, points, crossedOn };
-}
-
-/** How far through the period's days a cumulative line had got, at a day: a
- *  step line, so the value is the last point on or before it. */
-export function atDay(curve: Curve, before: number, day: number): number {
-  let v = before;
-  for (const p of curve.points) {
-    if (p.day <= day) v = p.at;
-    else break;
-  }
-  return v;
-}

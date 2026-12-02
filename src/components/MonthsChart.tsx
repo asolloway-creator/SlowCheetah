@@ -57,7 +57,7 @@ export default function MonthsChart({
             ? `${p.name}: ${fmtCredit(plan, p.credit)}, ${(p.attainment * 100).toFixed(1)} percent of a ${fmtCredit(plan, p.goal)} goal, ${p.count} ${p.count === 1 ? 'deal' : 'deals'}, earned ${fmtMoney(p.earned)}${p.current ? ', so far' : ''}`
             : `${p.name}: ${fmtMoney(p.lost)} left on the table, ${p.avgOff.toFixed(0)} percent average discount, ${p.count} ${p.count === 1 ? 'deal' : 'deals'}`;
           return (
-            <button key={p.key} type="button" className={`mc-col${sel ? ' is-on' : ''}${p.current ? ' is-now' : ''}`} aria-pressed={sel} aria-label={label} title={label} onClick={() => onSelect(p.key)}>
+            <button key={p.key} type="button" className={`mc-col${sel ? ' is-on' : ''}${p.current ? ' is-now' : ''}`} aria-pressed={sel} aria-label={label} onClick={() => onSelect(p.key)}>
               <span className={`mc-val${attain && p.attainment >= 1 ? ' is-past' : ''}${empty ? ' is-none' : ''}`}>
                 {attain ? (empty ? 'None yet' : `${(p.attainment * 100).toFixed(1)}%`) : empty ? '$0' : fmtMoney(p.lost)}
               </span>
@@ -65,9 +65,14 @@ export default function MonthsChart({
                 {attain ? (
                   <>
                     <span className="mc-stack">
-                      {p.before > 0 && <span className="mc-seg is-before" style={vars({ '--h': pct(p.before / domain) })} />}
+                      {p.before > 0 && <span className="mc-seg is-before" data-tip={`Booked before IOI · ${fmtCredit(plan, p.before)}`} style={vars({ '--h': pct(p.before / domain) })} />}
                       {sorted.map((d) => (
-                        <span key={d.id} className="mc-seg" style={vars({ '--h': pct(d.quota_credit / domain) })} />
+                        <span
+                          key={d.id}
+                          className="mc-seg"
+                          data-tip={`${d.name || 'Unnamed deal'} · ${fmtCredit(plan, d.quota_credit)}${d.kind === 'upsell' ? ' · upsell' : ''}`}
+                          style={vars({ '--h': pct(d.quota_credit / domain) })}
+                        />
                       ))}
                     </span>
                     <span className="mc-goal" style={vars({ '--y': pct(p.goal / domain) })} />
@@ -79,7 +84,9 @@ export default function MonthsChart({
                   <span className="mc-stack">
                     {LINE_ORDER.map((l) => {
                       const cost = p.lines[l]?.cost ?? 0;
-                      return cost >= 0.005 ? <span key={l} className={`mc-seg is-${l}`} style={vars({ '--h': pct(cost / domain) })} /> : null;
+                      return cost >= 0.005 ? (
+                        <span key={l} className={`mc-seg is-${l}`} data-tip={`${LABEL[l]} · ${fmtMoney(cost)} left on the table`} style={vars({ '--h': pct(cost / domain) })} />
+                      ) : null;
                     })}
                   </span>
                 )}

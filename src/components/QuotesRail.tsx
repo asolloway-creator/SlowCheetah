@@ -13,14 +13,15 @@ export function quoteLabel(q: { name: string; deal: DealInput }): string {
   return `${fmt(mrr)}/mo${q.deal.units > 1 ? ` · ${q.deal.units} units` : ''}`;
 }
 
-/** "$9,000 a year · 2 units" (or "$750 a month" when the rep reads MRR),
- *  what a quote is when its name doesn't say. */
+/** What the customer pays on a quote, after its discounts: "$7,590 a year ·
+ *  $250 one-time · $0 equipment" (or "$632 a month" when the rep reads MRR).
+ *  Never the list price, which beside a discount reads as the price. */
 function sizeOf(d: DealInput, plan: CompPlan): string {
-  const year = d.subMode === 'acv' ? d.subscription : d.subscription * 12;
+  const year = (d.subMode === 'acv' ? d.subscription : d.subscription * 12) * (1 - d.subscriptionDiscountPct / 100);
   const parts = [revUnit(plan) === 'mrr' ? `${fmt(year / 12)} a month` : `${fmt(year)} a year`];
   if (d.units > 1) parts.push(`${d.units} units`);
-  if (d.oneTime > 0) parts.push(`${fmt(d.oneTime)} one-time`);
-  if ((d.hardware ?? 0) > 0) parts.push(`${fmt(d.hardware as number)} hardware`);
+  if (d.oneTime > 0) parts.push(`${fmt(d.oneTime * (1 - d.oneTimeDiscountPct / 100))} one-time`);
+  if ((d.hardware ?? 0) > 0) parts.push(`${fmt((d.hardware as number) * (1 - (d.hardwareDiscountPct ?? 0) / 100))} equipment`);
   return parts.join(' · ');
 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { sellsEquipment, type CompPlan, type DealAccount, type Opening } from '@/lib/calc';
 import type { DealRow } from '@/lib/queries';
 import { fmtCredit, fmtDate, fmtMoney } from '@/lib/format';
@@ -8,7 +8,6 @@ import { buildPeriods, type GoalRow, type PeriodBar } from '@/lib/history';
 import { dayInZone } from '@/lib/rollover';
 import { offByLine, periodTotals, LINES, lostNow, earnedNow, type Line, type Targets } from '@/components/discounts';
 import AddBooked, { type BookedInput } from '@/components/AddBooked';
-import ClosingCurve from '@/components/ClosingCurve';
 import DiscountReport from '@/components/DiscountReport';
 import MonthsChart, { type Lens } from '@/components/MonthsChart';
 
@@ -20,7 +19,7 @@ const fmtDay = (iso: string, timeZone: string) => {
 /**
  * What the rep closed, period by period, against the goal each had. The
  * months in one chart (every one in view), the period picked below it as a
- * closing curve and its deals, and a lens switch for the same months read as
+ * its numbers and deals, and a lens switch for the same months read as
  * discounts: what they left on the table, by line, against the rep's targets.
  * Deals can still be changed, unbooked or deleted from their rows, and
  * revenue booked without a quote added.
@@ -86,26 +85,25 @@ export default function ClosedWon({
         </span>
       </header>
       {onAddBooked && <AddBooked plan={plan} accounts={accounts} calendar={calendar} onAdd={onAddBooked} />}
-      <MonthsChart plan={plan} periods={periods} selected={key} onSelect={setPicked} lens={lens} />
-
-      <div className="cw-detail">
-        <Stats plan={plan} bar={bar} lens={lens} />
-        {lens === 'attainment' ? (
-          bar.count > 0 || bar.before > 0 ? (
-            <ClosingCurve plan={plan} bar={bar} prev={prev} timeZone={timeZone} today={calendar.today} />
-          ) : null
-        ) : bar.count > 0 ? (
-          <DiscountReport
-            plan={plan}
-            deals={bar.rows}
-            noun={noun}
-            targets={targets}
-            onTarget={onTarget}
-            lift={bar.lift}
-            last={prev && prev.count > 0 ? { label: prev.name.split(' ')[0], totals: periodTotals(prev.plan, prev.rows, prev.lift) } : null}
-          />
-        ) : null}
-        <DealRows plan={plan} bar={bar} timeZone={timeZone} onDelete={onDelete} onEdit={onEdit} onUnbook={onUnbook} />
+      <div className="cw-body" style={{ '--n': String(periods.length) } as CSSProperties}>
+        <div className="cw-chart">
+          <MonthsChart plan={plan} periods={periods} selected={key} onSelect={setPicked} lens={lens} />
+        </div>
+        <div className="cw-detail">
+          <Stats plan={plan} bar={bar} lens={lens} />
+          {lens === 'discounts' && bar.count > 0 && (
+            <DiscountReport
+              plan={plan}
+              deals={bar.rows}
+              noun={noun}
+              targets={targets}
+              onTarget={onTarget}
+              lift={bar.lift}
+              last={prev && prev.count > 0 ? { label: prev.name.split(' ')[0], totals: periodTotals(prev.plan, prev.rows, prev.lift) } : null}
+            />
+          )}
+          <DealRows plan={plan} bar={bar} timeZone={timeZone} onDelete={onDelete} onEdit={onEdit} onUnbook={onUnbook} />
+        </div>
       </div>
     </section>
   );
