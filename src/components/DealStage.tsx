@@ -9,7 +9,6 @@ import {
   type CompPlan,
   type DealAccount,
   type DealInput,
-  type LostReason,
   type PeriodToDate,
   type QuarterToDate,
   type Quote,
@@ -43,6 +42,7 @@ import {
   outcome,
   outcomeCopy,
   sliderCaption,
+  appSliderCaption,
 } from '@/components/opening';
 import { showcaseScript, type ShowcaseScript } from '@/components/showcase';
 import { useShowcase, type Beat } from '@/components/useShowcase';
@@ -154,7 +154,6 @@ export default function DealStage({
   accounts = [],
   onUpdateAccount,
   onAssignAccount,
-  onLoseQuotes,
 }: {
   plan: CompPlan;
   ptd: PeriodToDate;
@@ -208,8 +207,6 @@ export default function DealStage({
   accounts?: DealAccount[];
   /** Renames an account, or changes whether its deals close as one. */
   onUpdateAccount?: (id: string, patch: { name?: string; oneDecision?: boolean }) => Promise<{ error?: string }>;
-  /** Closed lost: kept off the open list, with the reason if given. */
-  onLoseQuotes?: (ids: string[], reason: LostReason | null) => Promise<{ error?: string }>;
   /** Puts a saved quote or booked deal in an account, or takes it out. */
   onAssignAccount?: (
     target: { kind: 'quote' | 'deal'; id: string },
@@ -298,6 +295,8 @@ export default function DealStage({
   const [acctDraft, setAcctDraft] = useState<AccountDraft | null | undefined>(undefined);
   const savedAccountId = active?.accountId ?? editing?.row.account_id ?? null;
   const savedAccount = savedAccountId ? (accounts.find((a) => a.id === savedAccountId) ?? null) : null;
+  // The deals of the account this quote decides with: booked together.
+  const siblingsOf = savedAccount?.oneDecision ? quotes.filter((q) => q.accountId === savedAccount.id) : [];
   const acct: AccountDraft | null =
     acctDraft !== undefined ? acctDraft : savedAccount ? { id: savedAccount.id, name: savedAccount.name, oneDecision: savedAccount.oneDecision } : null;
 
@@ -515,36 +514,8 @@ export default function DealStage({
     setMsg(asNew && app ? { quoted: true } : {});
   }
 
-  // Close a quote straight from the list. Won books it today, under its
-  // name, at its saved numbers; lost drops it. Either way, if it's the one
-  // on the card, the card clears.
-  async function quoteWon(q: Quote) {
-    setQuoteBusy(true);
-    setMsg({});
-    let res: { error?: string };
-    try {
-      res = await onSave(q.deal, { name: q.name, bookedOn: calendar?.today, ...(q.accountId ? { account: { id: q.accountId } } : {}) });
-    } catch {
-      res = { error: 'Could not reach the server. Check your connection and try again.' };
-    }
-    if (!res.error && onDeleteQuote) {
-      try {
-        await onDeleteQuote(q.id);
-      } catch {}
-    }
-    setQuoteBusy(false);
-    if (res.error) return setMsg({ error: res.error });
-    track('deal_booked', ctx);
-    if (activeQuote === q.id) {
-      setActiveQuote(null);
-      setDeal(EMPTY);
-      setDirty(false);
-      setBookName('');
-    }
-    setMsg({ booked: true });
-  }
-  // An account that decides as one: Won books every one of its quotes,
-  // Lost drops them all.
+  // An account that decides as one: books every one of its quotes, on the
+  // day picked on the card.
   async function accountWon(qs: Quote[]) {
     setQuoteBusy(true);
     setMsg({});
@@ -552,7 +523,7 @@ export default function DealStage({
     for (const q of qs) {
       let res: { error?: string };
       try {
-        res = await onSave(q.deal, { name: q.name, bookedOn: calendar?.today, ...(q.accountId ? { account: { id: q.accountId } } : {}) });
+        res = await onSave(q.deal, { name: q.name, bookedOn: bookedOn || calendar?.today, ...(q.accountId ? { account: { id: q.accountId } } : {}) });
       } catch {
         res = { error: 'Could not reach the server. Check your connection and try again.' };
       }
@@ -576,36 +547,6 @@ export default function DealStage({
       setBookName('');
     }
     setMsg(error ? { error } : { booked: true });
-  }
-  // Off the open list. Lost keeps the quotes as closed lost (with the
-  // reason, if given); removing deletes ones that were never real.
-  async function closeQuotes(qs: Quote[], how: { lost: LostReason | null } | 'remove') {
-    setQuoteBusy(true);
-    let res: { error?: string } = {};
-    try {
-      if (how === 'remove') {
-        for (const q of qs) {
-          res = onDeleteQuote ? await onDeleteQuote(q.id) : {};
-          if (res.error) break;
-        }
-      } else if (onLoseQuotes) {
-        res = await onLoseQuotes(
-          qs.map((q) => q.id),
-          how.lost,
-        );
-      }
-    } catch {
-      res = { error: 'Could not reach the server. Check your connection and try again.' };
-    }
-    setQuoteBusy(false);
-    if (res.error) return setQuoteError(res.error);
-    if (activeQuote && qs.some((q) => q.id === activeQuote)) {
-      setActiveQuote(null);
-      setAcctDraft(undefined);
-      setDeal(EMPTY);
-      setDirty(false);
-      setBookName('');
-    }
   }
 
   async function removeQuote() {
@@ -837,14 +778,7 @@ export default function DealStage({
       onOpen={openFromRail}
       onNew={newDeal}
       compact={app}
-      onWon={app ? (q) => void quoteWon(q) : undefined}
-      onLost={app && onLoseQuotes ? (q, r) => void closeQuotes([q], { lost: r }) : undefined}
-      onRemove={app ? (q) => void closeQuotes([q], 'remove') : undefined}
       accounts={accounts}
-      onAccountWon={app ? (qs) => void accountWon(qs) : undefined}
-      onAccountLost={app && onLoseQuotes ? (qs, r) => void closeQuotes(qs, { lost: r }) : undefined}
-      onAccountRemove={app ? (qs) => void closeQuotes(qs, 'remove') : undefined}
-      busy={quoteBusy}
     />
   ) : null;
 
@@ -914,9 +848,8 @@ export default function DealStage({
         </>
       ) : basis.kind === 'next' ? (
         <>
-          You called this for next {noun}, so it&rsquo;s priced as next {noun}, from zero
-          {basis.siblings.length > 0 && basis.account ? <>, with the rest of {basis.account.name}</> : null}. This {noun}&rsquo;s
-          accelerator doesn&rsquo;t ride on it.
+          Called for next {noun}, so priced from zero
+          {basis.siblings.length > 0 && basis.account ? <>, with the rest of {basis.account.name}</> : null}.
         </>
       ) : basis.kind === 'expected' ? (
         <>
@@ -939,7 +872,7 @@ export default function DealStage({
           </button>
         </>
       ) : (
-        <>Counting what you&rsquo;ve booked. Quotes you call Commit count here too.</>
+        <>Counting what you&rsquo;ve booked.</>
       )}
     </p>
   ) : null;
@@ -960,7 +893,9 @@ export default function DealStage({
       valueText={`${fmtPctShort(deal.subscriptionDiscountPct)} off${subCost > 0 ? `, costs you ${fmtMoney(subCost)}` : ''}${xCopy?.tone === 'red' ? `. ${xCopy.label}` : ''}`}
       caption={
         !showcase || show.beat === 'free'
-          ? sliderCaption(deal, r)
+          ? app
+            ? appSliderCaption(deal, r)
+            : sliderCaption(deal, r)
           : show.beat === 'done' && script
             ? customerSide(script)
             : undefined
@@ -1103,7 +1038,7 @@ export default function DealStage({
                 ) : app ? (
                   <div className="dc-sec">
                     {basisLine}
-                    <DealResult plan={plan} deal={deal} ptd={ptd} o={o} copy={copy} kicker={xCopy} slider={slider} facts={rows} lastPeriod={late} />
+                    <DealResult plan={plan} deal={deal} ptd={ptd} o={o} copy={copy} kicker={xCopy} slider={slider} lastPeriod={late} />
                   </div>
                 ) : (
                   <>
@@ -1200,6 +1135,11 @@ export default function DealStage({
                           )}
                         </label>
                       </div>
+                    )}
+                    {app && active && !dirty && siblingsOf.length > 1 && (
+                      <button type="button" className="btn btn-secondary book-all" disabled={quoteBusy} onClick={() => void accountWon(siblingsOf)}>
+                        {quoteBusy ? 'Booking…' : `Book all ${siblingsOf.length} ${savedAccount?.name ?? 'account'} deals`}
+                      </button>
                     )}
                     <div className={`book-row${quotesOn && !editing ? ' has-quote' : ''}`}>
                       {/* Encouragement only when there's nothing to warn about. */}

@@ -210,7 +210,6 @@ export default function PipelineHome({
         accounts={accounts}
         onUpdateAccount={onUpdateAccount}
         onAssignAccount={onAssignAccount}
-        onLoseQuotes={onLoseQuotes}
         initialQuoteId={open.quote ?? null}
         initialEdit={editRow}
         bookedHref={to('closed')}

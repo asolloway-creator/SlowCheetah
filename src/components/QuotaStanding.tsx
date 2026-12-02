@@ -1,15 +1,33 @@
+import type { ReactNode } from 'react';
 import type { CompPlan, PeriodToDate } from '@/lib/calc';
 import { fmtCredit } from '@/lib/format';
 import { barDomain, pctText, standing, stepMarks } from '@/lib/quota';
 import QuotaBar from '@/components/QuotaBar';
 
 /**
- * Where this deal sits against quota, on the card beside what it pays:
- * attainment before and after, the deal as its own stretch of the bar, and
- * what's still to go. Attainment is what the commission rides on, so the two
- * are read side by side, and a discount that shrinks the deal moves both.
+ * The deal against quota, in one block on the card: what it adds (after the
+ * discount, with list beside it when they differ), where that takes the
+ * month's attainment, and what's still to go. Attainment is what the
+ * commission rides on, so it sits beside what the deal pays, and a discount
+ * that shrinks the deal moves both.
  */
-export default function QuotaStanding({ plan, ptd, credit, lastPeriod = false }: { plan: CompPlan; ptd: PeriodToDate; credit: number; lastPeriod?: boolean }) {
+export default function QuotaStanding({
+  plan,
+  ptd,
+  credit,
+  atList,
+  lastPeriod = false,
+  extra,
+}: {
+  plan: CompPlan;
+  ptd: PeriodToDate;
+  credit: number;
+  /** The same credit at full price, shown beside it when a discount moves it. */
+  atList?: number;
+  lastPeriod?: boolean;
+  /** One more muted line (new ARR, on a plan whose quota isn't in revenue). */
+  extra?: ReactNode;
+}) {
   if (!(plan.quota > 0)) return null;
   const s = standing(plan, ptd.creditBooked, credit);
   const marks = stepMarks(plan);
@@ -17,20 +35,16 @@ export default function QuotaStanding({ plan, ptd, credit, lastPeriod = false }:
   const noun = plan.period === 'quarter' ? 'quarter' : 'month';
 
   const adds = fmtCredit(plan, credit);
-  const note = s.crossesQuota ? (
+  const list = atList !== undefined && atList - credit >= 0.5 ? fmtCredit(plan, atList) : null;
+  const rest = s.crossesQuota
+    ? `Takes you past quota${s.over > 0 ? `, ${fmtCredit(plan, s.over)} over it` : ''}.`
+    : s.wasPast
+      ? `Already past quota${lastPeriod ? ` that ${noun}` : ''}.`
+      : `${fmtCredit(plan, s.toGo)} to go after it.`;
+  const note = (
     <>
-      <b>Adds {adds} and takes you past quota.</b> {s.over > 0 ? `${fmtCredit(plan, s.over)} over it.` : 'Right on it.'}
-    </>
-  ) : s.wasPast ? (
-    <>
-      Already past quota. <b>Adds {adds}</b> on top.
-    </>
-  ) : (
-    <>
-      <b>
-        Adds {adds}, {pctText(s.share)} of {lastPeriod ? `that ${noun}’s` : `your ${noun}’s`} quota.
-      </b>{' '}
-      {fmtCredit(plan, s.toGo)} to go after it.
+      <b>Adds {adds}</b>
+      {list && <span className="qa-list"> · {list} at list</span>}. {rest}
     </>
   );
 
@@ -56,6 +70,7 @@ export default function QuotaStanding({ plan, ptd, credit, lastPeriod = false }:
         label={`${pctText(s.before)} of quota before this deal, ${pctText(s.after)} after`}
       />
       <p className="qa-note">{note}</p>
+      {extra && <p className="qa-extra">{extra}</p>}
     </div>
   );
 }

@@ -1821,7 +1821,6 @@ main.app { padding-bottom: 56px; }
 .dr-kicker .kicker-outcome { margin-top: 0; }
 .dr-slider { margin-top: 16px; }
 .dr-slider .slider-head { min-height: 0; }
-.dr-facts { margin-top: 14px; }
 @media (max-width: 600px) { .dr-v { font-size: 26px; } .dr-two { gap: 10px; } .dr-fig { padding: 10px 12px; } }
 
 /* =========================================================================
@@ -2348,6 +2347,11 @@ main.app { padding-bottom: 56px; }
 .qa-to.is-past { color: var(--green); }
 .qa-note { font: 500 13px/1.4 var(--ui); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .qa-note b { font-weight: 650; color: var(--ink); }
+.qa-list { color: var(--ink-3); }
+.book-all { width: 100%; margin-bottom: 8px; }
+.qa-extra { margin-top: 2px; font: 500 12.5px/1.4 var(--ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.dr-saves { margin-top: 10px; font: 500 13px/1.4 var(--ui); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.dr-saves b { font-weight: 650; color: var(--ink); }
 
 /* The dots that name a stretch of a quota bar (booked, Commit, Stretch, no call), and the table's quota cell. */
 .pl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }

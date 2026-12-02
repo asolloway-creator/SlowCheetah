@@ -701,6 +701,14 @@ export function sliderCaption(deal: DealInput, r: CalcResult): string {
   return `${fmtPctShort(d)} off = ${fmtMoney((r.subMrrList * d) / 100)} a month off · saves the customer ${fmtMoney((r.subAnnualList * d) / 100)} a year on the subscription alone`;
 }
 
+/** The slider's one line in the workspace: the arithmetic of the discount on
+ *  the subscription. What the customer saves in all is said once, under it. */
+export function appSliderCaption(deal: DealInput, r: CalcResult): string {
+  const d = deal.subscriptionDiscountPct;
+  if (d <= 0) return 'Full price. Drag to see what it costs.';
+  return `${fmtPctShort(d)} off the subscription = ${fmtMoney((r.subMrrList * d) / 100)} a month off.`;
+}
+
 /** One line under the services field. */
 export function oneTimeCopy(plan: CompPlan, deal: DealInput, otCost: number): string {
   const what = 'One-time charges';

@@ -184,7 +184,7 @@ export default function QuotesRail({
           ),
         )}
       </ul>
-      <p className="pipe-sum">{sum}</p>
+      {!compact && <p className="pipe-sum">{sum}</p>}
       </div>
     </section>
   );

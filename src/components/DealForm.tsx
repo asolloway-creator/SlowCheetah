@@ -99,13 +99,7 @@ export default function DealForm({
     o &&
     (o.kind === 'limit' ? (
       <span className="deal-over">
-        {o.t === 0 ? 'Your company doesn’t allow a discount here' : `Past your company’s ${fmtPctShort(o.t)} limit`}: this one needs approval
-        {o.extra >= 0.005 && (
-          <>
-            , and it costs you <span className="is-red">{fmtMoney(o.extra)}</span>
-          </>
-        )}
-        .
+        {o.t === 0 ? 'Your company doesn’t allow a discount here' : `Past your company’s ${fmtPctShort(o.t)} limit`}: this one needs approval.
       </span>
     ) : (
       <span className="deal-over">
@@ -223,10 +217,7 @@ export default function DealForm({
               onMode={(m) => setModes((x) => ({ ...x, software: m }))}
               target={targetHead('software')}
             />
-            <p className="field-note deal-row-note">
-              {derived}
-              {overNote(subOver)}
-            </p>
+            {subOver && <p className="field-note deal-row-note">{overNote(subOver)}</p>}
           </div>
           <div className={`deal-row${otOver ? ' is-over' : ''}`}>
             <NumField
@@ -248,18 +239,7 @@ export default function DealForm({
               onMode={(m) => setModes((x) => ({ ...x, services: m }))}
               target={targetHead('services')}
             />
-            <p className="field-note deal-row-note">
-              {otOver ? (
-                overNote(otOver)
-              ) : otCost > 0 ? (
-                <>
-                  {fmtPctShort(deal.oneTimeDiscountPct)} off services costs you{' '}
-                  <span className="is-red">{fmtMoney(otCost)}</span>.
-                </>
-              ) : (
-                oneTimeCopy(plan, deal, otCost)
-              )}
-            </p>
+            {otOver && <p className="field-note deal-row-note">{overNote(otOver)}</p>}
           </div>
           {hw && (
             <div className={`deal-row${hwOver ? ' is-over' : ''}`}>
@@ -282,17 +262,7 @@ export default function DealForm({
                 onMode={(m) => setModes((x) => ({ ...x, hardware: m }))}
                 target={targetHead('hardware')}
               />
-              <p className="field-note deal-row-note">
-                {hwOver ? (
-                  overNote(hwOver)
-                ) : hwCost > 0 ? (
-                  <>
-                    {fmtPctShort(hwOff)} off hardware costs you <span className="is-red">{fmtMoney(hwCost)}</span>.
-                  </>
-                ) : (
-                  hardwareCopy(plan, deal, hwCost)
-                )}
-              </p>
+              {hwOver && <p className="field-note deal-row-note">{overNote(hwOver)}</p>}
             </div>
           )}
           {/* Units only change anything on a plan whose quota is units. */}

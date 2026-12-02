@@ -3,9 +3,8 @@
 import type { ReactNode } from 'react';
 import type { CompPlan, DealInput, PeriodToDate } from '@/lib/calc';
 import { sellsEquipment } from '@/lib/calc';
-import { fmt, fmtMoney, fmtRatePct } from '@/lib/format';
+import { fmt, fmtMoney, fmtRatePct, revWord, toRev } from '@/lib/format';
 import TweenedMoney from '@/components/TweenedMoney';
-import Ledger, { type LedgerRow } from '@/components/Ledger';
 import KickerOutcome from '@/components/KickerOutcome';
 import QuotaStanding from '@/components/QuotaStanding';
 import { costOf, type KickerOutcomeCopy, type Outcome, type OutcomeCopy } from '@/components/opening';
@@ -15,8 +14,9 @@ import { costOf, type KickerOutcomeCopy, type Outcome, type OutcomeCopy } from '
  * "Commission this month": what this deal pays and what its discounts give
  * away, side by side at the same weight. Under them, only when a line is in
  * play, one sentence on the accelerator (and the Quarterly Bonus card when
- * that's at stake); then the discount slider, and the two facts worth a
- * glance before quoting. The landing page's stage card is a different
+ * that's at stake); then the deal against quota (what it adds, where that
+ * takes the month); then the discount slider, with what the customer saves.
+ * Each fact is said once. The landing page's stage card is a different
  * component on purpose.
  */
 export default function DealResult({
@@ -27,7 +27,6 @@ export default function DealResult({
   copy,
   kicker,
   slider,
-  facts,
   lastPeriod = false,
 }: {
   plan: CompPlan;
@@ -37,7 +36,6 @@ export default function DealResult({
   copy: OutcomeCopy;
   kicker: KickerOutcomeCopy | null;
   slider: ReactNode;
-  facts: LedgerRow[];
   /** Booked back into the period just ended. */
   lastPeriod?: boolean;
 }) {
@@ -79,8 +77,6 @@ export default function DealResult({
     };
   } else if (o.state === 'blocked') {
     stake = { tone: 'bad', text: copy.sentence };
-  } else if (o.state === 'past') {
-    stake = { tone: 'plain', text: copy.sentence };
   }
 
   return (
@@ -120,10 +116,29 @@ export default function DealResult({
         </div>
       )}
 
-      <QuotaStanding plan={plan} ptd={ptd} credit={r.credit} lastPeriod={lastPeriod} />
+      <QuotaStanding
+        plan={plan}
+        ptd={ptd}
+        credit={r.credit}
+        atList={r.creditFull}
+        lastPeriod={lastPeriod}
+        extra={
+          // A plan whose quota isn't in revenue still shows the new revenue.
+          plan.quota_basis !== 'arr' && plan.commission_style === 'months_of_mrr' ? (
+            <>
+              New {revWord(plan)} {fmtMoney(toRev(plan, r.subAnnual))}
+              {r.subAnnualList !== r.subAnnual && ` · ${fmtMoney(toRev(plan, r.subAnnualList))} at list`}
+            </>
+          ) : null
+        }
+      />
 
       <div className="dr-slider">{slider}</div>
-      <Ledger className="dr-facts" rows={facts} />
+      {r.customerSavesAnnual > 0 && (
+        <p className="dr-saves">
+          The customer saves <b>{fmtMoney(r.customerSavesAnnual)}</b> a year, across every line.
+        </p>
+      )}
     </div>
   );
 }
