@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { currentUser, getCompPlan, getOpening, getPeriodToDate, getQuarterToDate, getTargets, listAccounts, listDeals, listLost, listQuotes, repTimeZone } from '@/lib/queries';
+import { currentUser, getCompPlan, getGoalHistory, getOpening, getPeriodToDate, getQuarterToDate, getTargets, listAccounts, listDeals, listLost, listQuotes, repTimeZone } from '@/lib/queries';
 import { calendarInZone } from '@/lib/calc';
 import { lastPeriodCredit, lastPeriodPosition, nextPeriodStart, quarterView } from '@/lib/rollover';
 import {
@@ -48,7 +48,7 @@ export default async function Workspace({ view, search = {} }: { view: View; sea
   await revertExpiredOffers(calendar.today);
   // Only queried when the plan actually has a kicker — no extra query for
   // the common case.
-  const [{ deals: _period, opening, ...ptd }, qtd, quotes, deals, targets, accounts, saved, lost] = await Promise.all([
+  const [{ deals: _period, opening, ...ptd }, qtd, quotes, deals, targets, accounts, saved, lost, goals] = await Promise.all([
     getPeriodToDate(user.id, plan),
     plan.quarterly_kicker ? getQuarterToDate(user.id, plan) : Promise.resolve(null),
     // Calls and "carried" are read against where this period began.
@@ -59,6 +59,7 @@ export default async function Workspace({ view, search = {} }: { view: View; sea
     getOpening(user.id),
     // For the win rate: the last 90 days, read with a day to spare.
     listLost(user.id, new Date(Date.parse(calendar.today) - 91 * 86400000)),
+    getGoalHistory(user.id),
   ]);
   void _period;
   // The quarter as one timeline, and how the period just ended came out.
@@ -72,7 +73,7 @@ export default async function Workspace({ view, search = {} }: { view: View; sea
       view={view}
       email={user.email ?? ''}
       navPinned={(await cookies()).get(NAV_COOKIE)?.value === '1'}
-      open={{ quote: one(search.quote), deal: one(search.deal), fresh: one(search.new) }}
+      open={{ quote: one(search.quote), deal: one(search.deal), fresh: one(search.new), lens: one(search.lens) }}
       plan={plan}
       ptd={ptd}
       qtd={qtd}
@@ -96,6 +97,7 @@ export default async function Workspace({ view, search = {} }: { view: View; sea
       quarter={quarter}
       lastCredit={lastCredit}
       lastPtd={lastPtd}
+      history={{ goals, saved, timeZone }}
       accounts={accounts}
       onForecast={setForecastAction}
       onUpdateAccount={updateAccountAction}

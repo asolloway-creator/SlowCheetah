@@ -1825,12 +1825,9 @@ main.app { padding-bottom: 56px; }
 @media (max-width: 600px) { .dr-v { font-size: 26px; } .dr-two { gap: 10px; } .dr-fig { padding: 10px 12px; } }
 
 /* =========================================================================
-   Deals closed this month: how the discounts went, then the deals.
+   Where the discounts went (the Discounts lens on Closed Won).
    ========================================================================= */
-.cd { padding: 16px 18px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); container: closed / inline-size; }
-.cd-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .cd-h { display: flex; align-items: center; gap: 8px; font: 650 15px/1.2 var(--ui); color: var(--ink); }
-.cd-empty { margin: 10px 0 8px; font: 500 13.5px/1.5 var(--ui); color: var(--ink-3); }
 
 /* One tile per line: average discount and what it left on the table at the
    same weight, what a point costs, and the rep's target. */
@@ -1856,64 +1853,13 @@ main.app { padding-bottom: 56px; }
 .dt-if { min-height: 1.4em; font: 500 13px/1.4 var(--ui); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .dt-edit-actions { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
 
-/* The deals: one header row, right-aligned numbers under right-aligned
-   headers, each discount's cost right under its percent, and Earned beside
-   Left on the table at the end of the row. */
+/* A scroll box for wide tables (the pipeline table), and the Edit, Unbook and
+   Delete on a deal's row. */
 .cd-scroll { margin-top: 14px; }
-.cd-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.cd-table th, .cd-table td { padding: 0 10px; text-align: right; vertical-align: middle; }
-.cd-table th { padding-bottom: 8px; font: 600 12px/1.3 var(--ui); color: var(--ink-3); vertical-align: bottom; border-bottom: 1px solid var(--line-2); }
-.cd-table td { height: 54px; font-size: 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-.cd-table tbody tr:last-child td { border-bottom: 0; }
-.cd-table tbody tr:hover td { background: var(--paper); }
-.cd-table tr.is-editing td { background: var(--sun-wash); }
-.cd-table .t-left { text-align: left; padding-left: 4px; }
-.cd-table .t-name { font-weight: 650; color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
-.cd-table .t-name.is-dim { font-weight: 500; color: var(--ink-3); }
-.cd-table .t-date { color: var(--ink-2); }
-.cd-table .t-disc span { display: block; line-height: 1.3; }
-.cd-table .t-pct { color: var(--ink); }
-.cd-table .t-cost { font-size: 12.5px; color: var(--red); }
-.cd-table .is-dim { color: var(--ink-3); }
-.cd-table .t-earned { font-weight: 650; color: var(--ink); }
-.cd-table .t-lost { font-weight: 650; color: var(--red); }
-.cd-table .t-lost.is-dim { font-weight: 500; color: var(--ink-3); }
-.cd-table .t-act { padding-right: 4px; }
 .cd-actions { display: inline-flex; gap: 2px; }
 .cd-act { padding: 4px 6px; border-radius: 6px; font: 500 13px/1 var(--ui); color: var(--ink-3); }
 .cd-act:hover:not(:disabled) { color: var(--ink); background: var(--cream); }
 .cd-act.is-edit { color: var(--ink-2); font-weight: 600; }
-.cd-table .c-date { width: 76px; }
-.cd-table .c-num { width: 112px; }
-.cd-table .c-disc { width: 118px; }
-.cd-table .c-disc-wide { width: 150px; }
-.cd-table .c-act { width: 214px; }
-.cd-earlier { margin-top: 18px; }
-.cd-period { font: 650 13px/1.3 var(--ui); color: var(--ink-2); }
-
-/* Too narrow for the table (a phone, a laptop with the card beside it):
-   each deal as a short stack. Keyed to the section's own width. */
-@container closed (max-width: 999px) {
-  .cd-table, .cd-table tbody { display: block; width: 100%; }
-  .cd-table colgroup, .cd-table thead { display: none; }
-  .cd-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); }
-  .cd-table tbody tr:last-child { border-bottom: 0; }
-  .cd-table tbody tr td { display: block; height: auto; padding: 0; border: 0; background: none; white-space: normal; font-size: 13.5px; line-height: 1.4; }
-  .cd-table tbody tr td.t-name { grid-column: 1 / -1; grid-row: 1; font-size: 14.5px; }
-  .cd-table tbody tr td.t-date { grid-column: 1; grid-row: 2; text-align: left; color: var(--ink-3); }
-  .cd-table tbody tr td.t-arr { grid-column: 2 / -1; grid-row: 2; color: var(--ink-2); }
-  .cd-table tbody tr td.t-arr::before { content: attr(data-label) " "; color: var(--ink-3); }
-  .cd-table tbody tr td.t-disc { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 4em 6em; gap: 10px; text-align: right; }
-  .cd-table tbody tr td.t-disc::before { content: attr(data-label); text-align: left; color: var(--ink-3); }
-  .cd-table tbody tr td.t-disc span { display: inline; }
-  .cd-table tbody tr td.t-earned, .cd-table tbody tr td.t-lost { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 10px; }
-  .cd-table tbody tr td.t-earned { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line-2); }
-  .cd-table tbody tr td.t-earned::before { content: "Earned"; font-weight: 500; color: var(--ink-3); }
-  .cd-table tbody tr td.t-lost::before { content: "Left on the table"; font-weight: 500; color: var(--ink-3); }
-  .cd-table tbody tr td.t-act { grid-column: 1 / -1; text-align: left; }
-  .cd-table tbody tr td.t-act .cd-act { padding-left: 0; padding-right: 12px; }
-  .cd-table tbody tr.is-editing { background: var(--sun-wash); border-radius: 8px; }
-}
 
 /* Open quotes: each one opens in the card, or closes right here. */
 .ds.is-app .pipe-item { border-radius: 8px; }
@@ -1982,8 +1928,6 @@ main.app { padding-bottom: 56px; }
 .dt-last.is-worse { color: var(--red); }
 
 /* Earlier months: a one-line summary over each period's deals. */
-.cd-period { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.cd-period-sum { font: 500 12.5px/1.4 var(--ui); color: var(--ink-3); }
 
 /* The pipeline view: where the period lands (quota as a bar, four stopping
    points, how healthy it is), then every open decision in a table below. */
@@ -2108,14 +2052,6 @@ main.app { padding-bottom: 56px; }
 .dt-sum-c.is-green { color: var(--green); }
 .dt-sum-c.is-red { color: var(--red); }
 .dt-sum + .dt-grid { margin-top: 12px; }
-
-/* The deal sheet added up. */
-.cd-table tfoot tr.t-total th, .cd-table tfoot tr.t-total td { border-top: 2px solid var(--line-2); font-weight: 650; color: var(--ink); }
-.cd-table tfoot tr.t-total th { font: 650 14px/1.3 var(--ui); }
-@container closed (max-width: 999px) {
-  .cd-table tfoot { display: none; }
-}
-.cd-table tfoot tr.t-total th, .cd-table tfoot tr.t-total td { vertical-align: middle; }
 
 /* A sign-by offer under a decision in the pipeline table. */
 .co-offer { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-top: 4px; padding: 10px 12px; border-radius: 8px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); font: 500 13px/1.45 var(--ui); color: var(--ink-2); font-variant-numeric: tabular-nums; }
@@ -2424,6 +2360,97 @@ main.app { padding-bottom: 56px; }
 .pt-q .qb { width: 120px; margin-top: 7px; }
 .pt-q-cross { display: block; margin-top: 4px; font: 600 11.5px/1.3 var(--ui); color: var(--green); }
 @media (max-width: 600px) { .pt-q { min-width: 0; } .pt-table td.pt-q[data-label] { align-items: flex-start; } .pt-cell { text-align: right; } .pt-q .qb { margin-left: auto; } }
+
+/* Closed Won: the periods in one chart, then the one picked below it. */
+.cw { margin-bottom: 16px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); container: closed / inline-size; }
+.cw-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.cw .ab-line { margin-top: 8px; }
+.cw .ab { margin-top: 10px; }
+.mc-wrap { margin-top: 14px; }
+.mc-wrap.is-wide { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+.mc { display: grid; grid-template-columns: repeat(var(--n), minmax(60px, 170px)); justify-content: start; }
+.mc-wrap.is-wide .mc { min-width: calc(var(--n) * 68px); }
+.mc-col { display: flex; flex-direction: column; align-items: center; padding: 8px 6px 8px; border-radius: 10px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.mc-col:hover { background: var(--paper); }
+.mc-col.is-on { background: var(--sun-wash); box-shadow: inset 0 0 0 1.5px #EBCB6B; }
+.mc-col:focus-visible { outline: none; box-shadow: var(--ring); }
+.mc-val { margin-bottom: 6px; font: 700 15px/1.2 var(--display); letter-spacing: -0.01em; color: var(--ink); }
+.mc-val.is-past { color: var(--green); }
+.mc-val.is-none { font: 500 12.5px/1.2 var(--ui); color: var(--ink-3); letter-spacing: 0; }
+.mc-plot { position: relative; width: 100%; height: 190px; }
+.mc-stack { position: absolute; left: 22%; right: 22%; top: 0; bottom: 0; display: flex; flex-direction: column-reverse; justify-content: flex-start; gap: 2px; }
+.mc-seg { display: block; flex: none; height: var(--h); min-height: 2px; background: var(--ink); }
+.mc-seg:last-child { border-radius: 4px 4px 0 0; }
+.mc-seg.is-before { background: #8A7F6C; }
+.mc-seg.is-software { background: var(--red); }
+.mc-seg.is-services { background: #E58A7C; }
+.mc-seg.is-hardware { background: repeating-linear-gradient(135deg, var(--red) 0 2px, #F2B8AE 2px 5px); }
+.mc-goal { position: absolute; left: -6px; right: -6px; bottom: var(--y); border-top: 1.5px dashed var(--ink); pointer-events: none; }
+.mc-mark { position: absolute; left: -6px; right: -6px; bottom: var(--y); border-top: 1px dotted var(--ink-3); opacity: 0.7; pointer-events: none; }
+.mc-lab { margin-top: 8px; font: 650 13px/1.2 var(--ui); color: var(--ink); }
+.mc-sub { min-height: 17px; font: 500 12px/1.4 var(--ui); color: var(--ink-3); text-align: center; }
+.mc-sub em { display: block; font-style: normal; }
+.mc-year { font: 500 11px/1.3 var(--ui); color: var(--ink-3); }
+.mc-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font: 500 12px/1.3 var(--ui); color: var(--ink-3); }
+.mc-key { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 2px; background: var(--ink); }
+.mc-key.is-goal { width: 16px; height: 0; border-radius: 0; background: none; border-top: 1.5px dashed var(--ink); vertical-align: 3px; }
+.mc-key.is-before { background: #8A7F6C; }
+.mc-key.is-software { background: var(--red); }
+.mc-key.is-services { background: #E58A7C; }
+.mc-key.is-hardware { background: repeating-linear-gradient(135deg, var(--red) 0 2px, #F2B8AE 2px 5px); }
+
+.cw-detail { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.cw-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font: 650 17px/1.3 var(--ui); color: var(--ink); }
+.cw-now { font: 500 12.5px/1.3 var(--ui); color: var(--ink-3); }
+.cw-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 20px; margin: 12px 0 0; }
+.cw-nums > div { min-width: 0; }
+.cw-nums dt { font: 600 12px/1.3 var(--ui); color: var(--ink-3); }
+.cw-nums dd { margin: 2px 0 0; font: 700 22px/1.15 var(--display); letter-spacing: -0.015em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cw-nums dd.is-green { color: var(--green); }
+.cw-nums dd.is-red { color: var(--red); }
+.cw-nums .is-lead dd { font-size: 26px; }
+.cw-nums p { margin-top: 2px; font: 500 12px/1.35 var(--ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cw-sub { margin-top: 24px; font: 650 14px/1.3 var(--ui); color: var(--ink); }
+.cw-empty { margin-top: 18px; font: 500 14px/1.5 var(--ui); color: var(--ink-3); }
+.cw-list { margin: 8px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.cw-row {
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr) minmax(0, 1fr) 84px auto;
+  grid-template-areas: "name size disc earned act"; gap: 8px 16px; align-items: center; padding: 10px 2px;
+  border-bottom: 1px solid var(--line); font: 500 13.5px/1.35 var(--ui); color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.cw-r-name { grid-area: name; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; font-weight: 600; }
+.cw-r-date { font-size: 12.5px; font-weight: 500; color: var(--ink-3); }
+.cw-r-size { grid-area: size; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.cw-bar { flex: 1 1 60px; max-width: 220px; height: 6px; border-radius: 3px; background: #F1EADB; overflow: hidden; }
+.cw-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--ink); }
+.cw-r-num { white-space: nowrap; }
+.cw-r-num em { margin-left: 4px; font-style: normal; font-size: 12px; color: var(--ink-3); }
+.cw-r-disc { grid-area: disc; min-width: 0; }
+.cw-r-disc em { margin-left: 6px; font-style: normal; font-size: 12px; }
+.cw-r-earned { grid-area: earned; text-align: right; font-weight: 650; color: var(--green); }
+.cw-row .cd-actions { grid-area: act; }
+@media (max-width: 900px) {
+  .cw-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name earned" "size size" "disc act"; }
+}
+@media (max-width: 600px) { .cw { padding: 14px; } .mc-plot { height: 150px; } }
+
+/* How a period was closed, day by day. */
+.cc { margin-top: 18px; }
+.cc-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.cc-sum { font: 650 14px/1.3 var(--ui); color: var(--ink); }
+.cc-sum.is-green { color: var(--green); }
+.cc-key { font: 500 12px/1.3 var(--ui); color: var(--ink-3); }
+.cc-key i { display: inline-block; width: 16px; margin-right: 6px; border-top: 2px solid #B4B2A9; vertical-align: 3px; }
+.cc-plot { position: relative; height: 150px; margin-top: 10px; }
+.cc-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.cc-base { stroke: #C3C2B7; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.cc-goalline { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.cc-markline { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.7; vector-effect: non-scaling-stroke; }
+.cc-ghost { fill: none; stroke: #B4B2A9; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.cc-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.cc-goal { position: absolute; right: 0; top: var(--y); padding: 0 4px; transform: translateY(-110%); background: var(--white); font: 500 12px/1.3 var(--ui); color: var(--ink-2); }
+.cc-dot { position: absolute; left: var(--x); top: var(--y); width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--white); }
+.cc-axis { display: flex; justify-content: space-between; margin-top: 6px; font: 500 11.5px/1.3 var(--ui); color: var(--ink-3); }
 
 /* The pipeline table on a phone: each decision a card. */
 @media (max-width: 600px) {

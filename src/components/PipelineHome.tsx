@@ -19,14 +19,15 @@ import {
 import type { DealRow } from '@/lib/queries';
 import DealStage from '@/components/DealStage';
 import Overview from '@/components/Overview';
-import BookedList, { DiscountsView } from '@/components/BookedList';
+import ClosedWon from '@/components/ClosedWon';
 import AppShell, { type View } from '@/components/app/AppShell';
 import PipelineView from '@/components/PipelineView';
 import NeedsYou from '@/components/NeedsYou';
 import type { FindItem } from '@/components/app/FindDeal';
 import { unitHealth } from '@/lib/health';
 import { quarterView, type QuarterView } from '@/lib/rollover';
-import { rateLift, type Line, type Targets } from '@/components/discounts';
+import { type Line, type Targets } from '@/components/discounts';
+import type { GoalRow } from '@/lib/history';
 
 type Result = { error?: string };
 type AccountMeta = { id?: string | null; name?: string; oneDecision?: boolean; from?: { kind: 'quote' | 'deal'; id: string } | null } | null;
@@ -73,6 +74,7 @@ export default function PipelineHome({
   quarter = null,
   lastCredit = 0,
   lastPtd = null,
+  history = { goals: [], saved: null, timeZone: 'UTC' },
   onUnit,
   onCloseDate,
   lost = [],
@@ -81,7 +83,7 @@ export default function PipelineHome({
   email?: string;
   linkBase?: string;
   /** What the deal desk opens on: a quote, a booked deal to change, or a new deal (a stamp). */
-  open?: { quote?: string; deal?: string; fresh?: string };
+  open?: { quote?: string; deal?: string; fresh?: string; lens?: string };
   /** The sidebar pinned open (the rep's choice, from a cookie). */
   navPinned?: boolean;
   plan: CompPlan;
@@ -100,6 +102,8 @@ export default function PipelineHome({
   lastCredit?: number;
   /** Where the period just ended stands: what a deal booked into it late is priced against. */
   lastPtd?: PeriodToDate | null;
+  /** What Closed Won reads history from: the goal each period had, the saved starting point, the rep's zone. */
+  history?: { goals: GoalRow[]; saved: Opening | null; timeZone: string };
   /** ARR or MRR on screen, saved with the plan. */
   onUnit?: (unit: 'arr' | 'mrr') => Promise<Result>;
   /** When the rep expects open quotes to close. */
@@ -143,7 +147,6 @@ export default function PipelineHome({
     const base = href ? href(v) : v === 'home' ? '/' : `/${v}`;
     return q ? `${base}${base.includes('?') ? '&' : '?'}${q}` : base;
   };
-  const lift = rateLift(paying, ptd);
 
   // What the top bar's search finds: open quotes, the accounts they're in,
   // and booked deals, each opening on the deal desk.
@@ -239,18 +242,20 @@ export default function PipelineHome({
   } else if (view === 'closed') {
     content = (
       <div className="as-view">
-        <BookedList
+        <ClosedWon
           plan={paying}
           deals={deals}
-          report={false}
+          goals={history.goals}
+          saved={history.saved}
+          timeZone={history.timeZone}
+          calendar={calendar}
+          accounts={accounts}
+          targets={targets}
+          onTarget={onTarget}
+          initialLens={open.lens === 'discounts' ? 'discounts' : 'attainment'}
           onDelete={onDeleteDeal}
           onEdit={(d) => router.push(to('deals', `deal=${d.id}`))}
           onUnbook={(d) => onUnbookDeal(d.id)}
-          targets={targets}
-          onTarget={onTarget}
-          lift={lift}
-          accounts={accounts}
-          calendar={calendar}
           onAddBooked={(i) =>
             onSave(
               { oneTime: 0, subscription: i.arr, subMode: 'acv', units: 1, oneTimeDiscountPct: 0, subscriptionDiscountPct: 0 },
@@ -258,12 +263,6 @@ export default function PipelineHome({
             )
           }
         />
-      </div>
-    );
-  } else if (view === 'discounts') {
-    content = (
-      <div className="as-view">
-        <DiscountsView plan={paying} deals={deals} targets={targets} onTarget={onTarget} lift={lift} />
       </div>
     );
   } else {

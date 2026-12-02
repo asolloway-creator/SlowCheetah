@@ -27,6 +27,7 @@ import {
 } from '@/lib/calc';
 import { dayInZone } from '@/lib/rollover';
 import { withCloseDate } from '@/lib/closeout';
+import type { GoalRow } from '@/lib/history';
 
 /** The rep's own calendar, not the server's — see startOfPeriodInZone's
  *  own comment in calc.ts. Falls back to UTC only on a visitor's very
@@ -320,6 +321,26 @@ export async function listAccounts(userId: string): Promise<DealAccount[]> {
     const { data, error } = await supabase.from('deal_accounts').select('id, name, one_decision').eq('user_id', userId);
     if (error || !data) return [];
     return data.map((a: Record<string, unknown>) => ({ id: String(a.id), name: String(a.name ?? ''), oneDecision: a.one_decision !== false }));
+  } catch {
+    return [];
+  }
+}
+
+/** The goal each period was set against (v25 period_goals), for reading history
+ *  against it. Never throws: without it, every period reads against the plan's own. */
+export async function getGoalHistory(userId: string): Promise<GoalRow[]> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.from('period_goals').select('period_key, quota, quota_basis, thresholds').eq('user_id', userId);
+    if (error || !data) return [];
+    return (data as Record<string, unknown>[])
+      .map((r) => ({
+        key: String(r.period_key),
+        quota: num(r.quota),
+        basis: (r.quota_basis === 'units' ? 'units' : 'arr') as 'arr' | 'units',
+        thresholds: Array.isArray(r.thresholds) ? (r.thresholds as unknown[]).map(num).filter((n) => Number.isFinite(n) && n > 0) : [],
+      }))
+      .filter((r) => r.quota > 0);
   } catch {
     return [];
   }

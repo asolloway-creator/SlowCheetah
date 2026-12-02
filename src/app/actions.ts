@@ -23,7 +23,8 @@ import {
   type QuarterlyKickerTier,
 } from '@/lib/calc';
 import { serviceClient } from '@/lib/supabase/service';
-import { lastPeriodPosition, nextPeriodStart } from '@/lib/rollover';
+import { lastPeriodPosition, nextPeriodStart, previousPeriod } from '@/lib/rollover';
+import { currentThresholds } from '@/lib/history';
 
 export type Result = { error?: string };
 
@@ -420,6 +421,21 @@ export async function savePlanAction(input: CompPlan): Promise<Result> {
     .from('comp_plans')
     .upsert({ user_id: user.id, ...plan, accelerator_steps, ...(measureChanged ? { opening: null } : {}) }, { onConflict: 'user_id' });
   if (error) return { error: error.message };
+  // History reads each period against the goal it was set against: write this
+  // period's, and pin the one before it at the goal it had when that differs.
+  try {
+    const tz = await repTimeZone();
+    const cal = calendarInZone(plan.period, tz);
+    const thresholds = currentThresholds({ ...plan, accelerator_steps: accelerator_steps ?? undefined });
+    const row = (key: string, quota: number, basis: string, th: number[]) => ({ user_id: user.id, period_key: key, quota, quota_basis: basis, thresholds: th, updated_at: new Date().toISOString() });
+    const prev = previousPeriod(plan.period, cal.periodStart).key;
+    if (previous && previous.period === plan.period && previous.quota_basis === plan.quota_basis) {
+      const before = currentThresholds(previous);
+      const changed = previous.quota !== plan.quota || before.join() !== thresholds.join();
+      if (changed) await supabase.from('period_goals').upsert(row(prev, previous.quota, previous.quota_basis, before), { onConflict: 'user_id,period_key', ignoreDuplicates: true });
+    }
+    await supabase.from('period_goals').upsert(row(periodKeyInZone(plan.period, tz), plan.quota, plan.quota_basis, thresholds), { onConflict: 'user_id,period_key' });
+  } catch {}
   revalidatePath('/', 'layout');
   return {};
 }

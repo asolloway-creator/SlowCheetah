@@ -67,7 +67,7 @@ function rows(opening: Opening | null, plan: CompPlan = PLAN): DealRow[] {
   return out;
 }
 
-export default function DevScreens({ view, tab = 'home', open = {} }: { view: string; tab?: View; open?: { quote?: string; deal?: string; fresh?: string } }) {
+export default function DevScreens({ view, tab = 'home', open = {} }: { view: string; tab?: View; open?: { quote?: string; deal?: string; fresh?: string; lens?: string } }) {
   // The workspace in the app frame, its sidebar pointed back at this fixture.
   const frame = { view: tab, email: EMAIL, linkBase: `/dev/${view}`, open };
   const opening: Opening | null =
@@ -244,6 +244,64 @@ export default function DevScreens({ view, tab = 'home', open = {} }: { view: st
         onCloseDate={ok}
         onUnit={ok}
         lost={lost}
+      />
+    );
+  }
+  if (view === 'home-history') {
+    // Four months of closed deals on a retro plan: one under quota, one just
+    // short, one past it, and the current month under way. Invented names.
+    const plan: CompPlan = { ...RETRO, sells_equipment: true, limits: { services: 0 } };
+    const cal = calendarInZone('month', 'America/New_York');
+    const [y, m] = cal.periodStart.split('-').map(Number);
+    const at = (back: number, d: number) => new Date(Date.UTC(y, m - 1 - back, d, 16)).toISOString();
+    const mk = (back: number, d: number, name: string, sub: number, off: number, ot = 2000, otOff = 40, hw = 0): DealRow => {
+      const input: DealInput = { oneTime: ot, subscription: sub, subMode: 'acv', units: 1, oneTimeDiscountPct: otOff, subscriptionDiscountPct: off, hardware: hw, hardwareDiscountPct: hw ? 30 : 0 };
+      const r = calc(plan, input, { creditBooked: 0, commissionBooked: 0, earnedBooked: 0 });
+      return {
+        id: `h-${back}-${d}`, one_time_amount: ot, subscription_amount: sub, subscription_mode: 'acv', units: 1, one_time_discount_pct: otOff, subscription_discount_pct: off,
+        quota_credit: r.credit, arr: r.subAnnual, commission_base: r.commissionBase, commission_earned: r.commissionEffective, money_left_on_table: r.lost,
+        saas_commission: r.saasCommissionEffective, hardware_amount: hw, hardware_discount_pct: input.hardwareDiscountPct, hardware_commission: r.hardwareCommission, created_at: at(back, d), name,
+      };
+    };
+    const history = [
+      mk(3, 4, 'Cedar Table', 14000, 20), mk(3, 12, 'Birch and Barley', 9000, 10, 1500, 20), mk(3, 22, 'Oak Street Pizza', 12000, 25),
+      mk(2, 3, 'Linden Kitchen', 15000, 18), mk(2, 8, 'Alder Group Hall', 11000, 30, 3000, 60, 4000), mk(2, 14, 'Spruce Cafe', 6000, 5), mk(2, 19, 'Maple Row', 9000, 22),
+      mk(2, 24, 'Willow Tap House', 8500, 15), mk(2, 27, 'Ash Corner', 5000, 0), mk(2, 29, 'Poplar Diner', 4000, 10),
+      mk(1, 2, 'Hazel Bakery', 12000, 12), mk(1, 5, 'Elm and Ember', 9000, 20, 2500, 50, 3000), mk(1, 9, 'Birchwood Deli', 7000, 8), mk(1, 13, 'Cypress Social', 10500, 25),
+      mk(1, 18, 'Rowan Wine Bar', 8000, 15), mk(1, 22, 'Sage Brothers', 6000, 0), mk(1, 26, 'Pine Hollow', 7000, 30), mk(1, 29, 'Aspen Ramen', 3500, 10), mk(1, 30, 'Fir Street Grill', 5000, 12),
+      mk(0, 1, 'Juniper Lane', 11000, 15), mk(0, 2, 'Magnolia Cafe', 8000, 20),
+    ];
+    const ptd = periodToDateFrom(history.filter((d) => d.created_at >= `${cal.periodStart}T00:00:00Z`));
+    return (
+      <PipelineHome
+        {...frame}
+        plan={plan}
+        ptd={ptd}
+        qtd={quarterToDateFrom(history)}
+        opening={null}
+        quotes={[]}
+        deals={[...history].sort((a, b) => b.created_at.localeCompare(a.created_at))}
+        onSave={ok}
+        onSaveQuote={async () => ({ id: 'q1' })}
+        onDeleteQuote={ok}
+        onLoseQuotes={ok}
+        onDeleteDeal={ok}
+        onUnbookDeal={async () => ({ id: 'q8' })}
+        onOpening={ok}
+        onUpdateDeal={ok}
+        onRate={ok}
+        calendar={{ ...cal, today: `${cal.periodStart.slice(0, 8)}05` }}
+        history={{ goals: [{ key: `${y}-${String(m - 3 <= 0 ? m - 3 + 12 : m - 3).padStart(2, '0')}`, quota: 50000, basis: 'arr', thresholds: [50000] }, { key: cal.periodStart.slice(0, 7), quota: 60000, basis: 'arr', thresholds: [60000] }], saved: null, timeZone: 'America/New_York' }}
+        targets={{ software: 15, services: 20, hardware: 25 }}
+        onTarget={ok}
+        accounts={[]}
+        onForecast={ok}
+        onUpdateAccount={ok}
+        onAssignAccount={async () => ({ accountId: null })}
+        onMakeOffer={ok}
+        onWithdrawOffer={ok}
+        onCloseDate={ok}
+        onUnit={ok}
       />
     );
   }

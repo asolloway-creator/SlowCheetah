@@ -137,6 +137,26 @@
 --   alter table public.quotes add column if not exists offer_expires date;
 --   alter table public.quotes add column if not exists offer_revert jsonb;
 --
+-- v25 (2026-12-02) adds public.period_goals: the goal (quota and accelerator
+-- thresholds) in force for each period, so history reads against the goal it
+-- was set against and changing the plan doesn't rewrite past months. One row
+-- per rep per period key ('2026-12', or '2026-Q4'), written when the plan is
+-- saved (lib/history.ts goalFor reads it: a period's own row, else the latest
+-- before it, else the earliest after, else the current plan). Owner-only RLS.
+-- Backfilled with each rep's current plan for the current period. Additive,
+-- applied 2026-12-02:
+--   create table if not exists public.period_goals (
+--     user_id uuid not null references public.users (id) on delete cascade,
+--     period_key text not null check (period_key ~ '^[0-9]{4}-([0-9]{2}|Q[1-4])$'),
+--     quota numeric(14,2) not null check (quota > 0),
+--     quota_basis text not null default 'arr' check (quota_basis in ('arr', 'units')),
+--     thresholds jsonb,
+--     updated_at timestamptz not null default now(),
+--     primary key (user_id, period_key));
+--   alter table public.period_goals enable row level security;
+--   create policy "period_goals own" on public.period_goals for all
+--     using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+--
 -- v24 (2026-11-04) adds the rep's display unit and close dates. comp_plans.
 -- display_unit ('arr' default, or 'mrr') is how revenue reads on screen; every
 -- stored number stays ARR. quotes.close_date is when the rep expects it to

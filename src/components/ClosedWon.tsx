@@ -1,0 +1,276 @@
+'use client';
+
+import { useState } from 'react';
+import { sellsEquipment, type CompPlan, type DealAccount, type Opening } from '@/lib/calc';
+import type { DealRow } from '@/lib/queries';
+import { fmtCredit, fmtDate, fmtMoney } from '@/lib/format';
+import { buildPeriods, type GoalRow, type PeriodBar } from '@/lib/history';
+import { dayInZone } from '@/lib/rollover';
+import { offByLine, periodTotals, LINES, lostNow, earnedNow, type Line, type Targets } from '@/components/discounts';
+import AddBooked, { type BookedInput } from '@/components/AddBooked';
+import ClosingCurve from '@/components/ClosingCurve';
+import DiscountReport from '@/components/DiscountReport';
+import MonthsChart, { type Lens } from '@/components/MonthsChart';
+
+const fmtDay = (iso: string, timeZone: string) => {
+  const [y, m, d] = dayInZone(iso, timeZone).split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+};
+
+/**
+ * What the rep closed, period by period, against the goal each had. The
+ * months in one chart (every one in view), the period picked below it as a
+ * closing curve and its deals, and a lens switch for the same months read as
+ * discounts: what they left on the table, by line, against the rep's targets.
+ * Deals can still be changed, unbooked or deleted from their rows, and
+ * revenue booked without a quote added.
+ */
+export default function ClosedWon({
+  plan,
+  deals,
+  goals,
+  saved,
+  timeZone,
+  calendar,
+  accounts = [],
+  targets = {},
+  onTarget,
+  initialLens = 'attainment',
+  onDelete,
+  onEdit,
+  onUnbook,
+  onAddBooked,
+}: {
+  plan: CompPlan;
+  deals: DealRow[];
+  /** The goal each period was set against. */
+  goals: GoalRow[];
+  /** The rep's saved starting point, whichever period it was entered for. */
+  saved: Opening | null;
+  timeZone: string;
+  calendar: { today: string; periodStart: string; lastStart: string };
+  accounts?: DealAccount[];
+  targets?: Targets;
+  onTarget?: (line: Line, pct: number | null) => Promise<{ error?: string }>;
+  initialLens?: Lens;
+  onDelete: (id: string) => Promise<{ error?: string }>;
+  onEdit?: (d: DealRow) => void;
+  onUnbook?: (d: DealRow) => Promise<{ error?: string }>;
+  onAddBooked?: (i: BookedInput) => Promise<{ error?: string }>;
+}) {
+  const periods = buildPeriods(plan, deals, goals, saved, timeZone, calendar.today);
+  const now = periods.find((p) => p.current) ?? periods[periods.length - 1];
+  // The current period, or, while it has nothing yet, the latest one that does.
+  const fallback = [...periods].reverse().find((p) => p.count > 0 || p.before > 0) ?? now;
+  const [picked, setPicked] = useState<string | null>(null);
+  const [lens, setLens] = useState<Lens>(initialLens);
+  const key = picked && periods.some((p) => p.key === picked) ? picked : now.count > 0 || now.before > 0 ? now.key : fallback.key;
+  const at = periods.findIndex((p) => p.key === key);
+  const bar = periods[at];
+  const prev = at > 0 ? periods[at - 1] : null;
+  const noun = plan.period === 'quarter' ? 'quarter' : 'month';
+
+  return (
+    <section className="cw" aria-labelledby="cw-h">
+      <header className="cw-head">
+        <h2 id="cw-h" className="cd-h">
+          {lens === 'attainment' ? `Booked against your goal, by ${noun}` : `What your discounts left on the table, by ${noun}`}
+        </h2>
+        <span className="seg" role="group" aria-label="Read the months as">
+          <button type="button" aria-pressed={lens === 'attainment'} onClick={() => setLens('attainment')}>
+            Attainment
+          </button>
+          <button type="button" aria-pressed={lens === 'discounts'} onClick={() => setLens('discounts')}>
+            Discounts
+          </button>
+        </span>
+      </header>
+      {onAddBooked && <AddBooked plan={plan} accounts={accounts} calendar={calendar} onAdd={onAddBooked} />}
+      <MonthsChart plan={plan} periods={periods} selected={key} onSelect={setPicked} lens={lens} />
+
+      <div className="cw-detail">
+        <Stats plan={plan} bar={bar} lens={lens} />
+        {lens === 'attainment' ? (
+          bar.count > 0 || bar.before > 0 ? (
+            <ClosingCurve plan={plan} bar={bar} prev={prev} timeZone={timeZone} today={calendar.today} />
+          ) : null
+        ) : bar.count > 0 ? (
+          <DiscountReport
+            plan={plan}
+            deals={bar.rows}
+            noun={noun}
+            targets={targets}
+            onTarget={onTarget}
+            lift={bar.lift}
+            last={prev && prev.count > 0 ? { label: prev.name.split(' ')[0], totals: periodTotals(prev.plan, prev.rows, prev.lift) } : null}
+          />
+        ) : null}
+        <DealRows plan={plan} bar={bar} timeZone={timeZone} onDelete={onDelete} onEdit={onEdit} onUnbook={onUnbook} />
+      </div>
+    </section>
+  );
+}
+
+/** The period in four numbers: what was booked, against the goal, what it earned and what its discounts cost. (The Discounts lens has its own, in the report below it.) */
+function Stats({ plan, bar, lens }: { plan: CompPlan; bar: PeriodBar; lens: Lens }) {
+  const empty = bar.count === 0 && bar.before === 0;
+  const over = bar.credit - bar.goal;
+  return (
+    <div className="cw-stats">
+      <h3 className="cw-name">
+        {bar.name}
+        <span className="app-count">{bar.count}</span>
+        {bar.current && <span className="cw-now">in progress</span>}
+      </h3>
+      {lens === 'attainment' && (
+      <dl className="cw-nums">
+        <div className="is-lead">
+          <dt>Booked</dt>
+          <dd>{empty ? 'None yet' : fmtCredit(plan, bar.credit)}</dd>
+          <p>{empty ? `Nothing closed this ${plan.period} yet` : `of a ${fmtCredit(plan, bar.goal)} goal`}</p>
+        </div>
+        <div>
+          <dt>Of goal</dt>
+          <dd className={bar.attainment >= 1 ? 'is-green' : undefined}>{empty ? '0%' : `${(bar.attainment * 100).toFixed(1)}%`}</dd>
+          <p>{empty ? ' ' : over >= 0 ? `${fmtCredit(plan, over)} over` : `${fmtCredit(plan, -over)} short`}</p>
+        </div>
+        <div>
+          <dt>Earned</dt>
+          <dd className="is-green">{fmtMoney(bar.earned)}</dd>
+          <p>{bar.lift > 1 ? 'Every deal at the accelerated rate' : 'At the rate it paid'}</p>
+        </div>
+        <div>
+          <dt>Left on the table</dt>
+          <dd className={bar.lost >= 0.005 ? 'is-red' : undefined}>{fmtMoney(bar.lost)}</dd>
+          <p>{bar.avgOff > 0 ? `${bar.avgOff.toFixed(0)}% average discount` : 'Full price'}</p>
+        </div>
+      </dl>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The period's deals, each with its share of the goal as a bar: what it
+ * booked, how deep it was discounted, what it earned and what the discount
+ * cost. Also where a deal is changed, unbooked or deleted.
+ */
+function DealRows({
+  plan,
+  bar,
+  timeZone,
+  onDelete,
+  onEdit,
+  onUnbook,
+}: {
+  plan: CompPlan;
+  bar: PeriodBar;
+  timeZone: string;
+  onDelete: (id: string) => Promise<{ error?: string }>;
+  onEdit?: (d: DealRow) => void;
+  onUnbook?: (d: DealRow) => Promise<{ error?: string }>;
+}) {
+  const [busy, setBusy] = useState<{ id: string; act: 'unbook' | 'delete' } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (bar.rows.length === 0) {
+    return bar.before > 0 ? (
+      <p className="cw-empty">{fmtCredit(plan, bar.before)} of this {plan.period} was booked before IOI, so there are no deals to list here.</p>
+    ) : (
+      <p className="cw-empty">
+        Nothing closed in {bar.name} yet. Book a deal when it closes and it lands here.
+      </p>
+    );
+  }
+  const rows = [...bar.rows].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const biggest = Math.max(...rows.map((d) => d.quota_credit), 1);
+
+  async function run(id: string, act: 'unbook' | 'delete', go: () => Promise<{ error?: string }>) {
+    setBusy({ id, act });
+    setError(null);
+    let res: { error?: string };
+    try {
+      res = await go();
+    } catch {
+      res = { error: 'Could not reach the server. Check your connection and try again.' };
+    }
+    setBusy(null);
+    if (res.error) setError(res.error);
+  }
+
+  const lines: Line[] = ['software', 'services', ...(sellsEquipment(plan) ? (['hardware'] as Line[]) : [])];
+  const word: Record<Line, string> = { software: 'subscription', services: 'services', hardware: 'equipment' };
+
+  return (
+    <div className="cw-rows">
+      <h3 className="cw-sub">Deals closed in {bar.name}</h3>
+      <ul className="cw-list">
+        {rows.map((d) => {
+          let list = 0;
+          let off = 0;
+          const per = lines
+            .map((l) => {
+              const o = offByLine(plan, d)[l];
+              list += o.list;
+              off += o.off;
+              return o.list > 0 ? `${word[l]} ${Math.round((o.off / o.list) * 100)}%` : null;
+            })
+            .filter(Boolean)
+            .join(' · ');
+          const avg = list > 0 ? (off / list) * 100 : 0;
+          const lost = LINES.reduce((n, l) => n + lostNow(bar.plan, d, bar.lift)[l], 0);
+          const share = d.quota_credit / Math.max(bar.goal, 1);
+          const name = d.name || `Deal from ${fmtDate(d.created_at)}`;
+          return (
+            <li key={d.id} className="cw-row">
+              <span className="cw-r-name">
+                {d.name || <span className="is-dim">Unnamed</span>}
+                {d.kind === 'upsell' && <span className="t-kind">Upsell</span>}
+                <span className="cw-r-date">{fmtDay(d.created_at, timeZone)}</span>
+              </span>
+              <span className="cw-r-size">
+                <span className="cw-bar" aria-hidden="true">
+                  <span style={{ width: `${Math.max(2, (d.quota_credit / biggest) * 100)}%` }} />
+                </span>
+                <span className="cw-r-num">
+                  {fmtCredit(plan, d.quota_credit)} <em>{(share * 100).toFixed(1)}% of goal</em>
+                </span>
+              </span>
+              <span className="cw-r-disc" title={per || undefined}>
+                {d.kind === 'upsell' ? <span className="is-dim">No quote</span> : `${Math.round(avg)}% off`}
+                {lost >= 0.005 && <em className="is-red">−{fmtMoney(lost)}</em>}
+              </span>
+              <span className="cw-r-earned">{fmtMoney(earnedNow(bar.plan, d, bar.lift))}</span>
+              <span className="cd-actions">
+                {onEdit && (
+                  <button type="button" className="cd-act is-edit" aria-label={`Change ${name}`} onClick={() => onEdit(d)}>
+                    Edit
+                  </button>
+                )}
+                {onUnbook && (
+                  <button
+                    type="button"
+                    className="cd-act"
+                    aria-label={`Unbook ${name}: back to your open quotes`}
+                    title="Back to your open quotes"
+                    disabled={busy?.id === d.id}
+                    onClick={() => void run(d.id, 'unbook', () => onUnbook(d))}
+                  >
+                    {busy?.id === d.id && busy.act === 'unbook' ? 'Unbooking…' : 'Unbook'}
+                  </button>
+                )}
+                <button type="button" className="cd-act" aria-label={`Delete ${name}`} disabled={busy?.id === d.id} onClick={() => void run(d.id, 'delete', () => onDelete(d.id))}>
+                  {busy?.id === d.id && busy.act === 'delete' ? 'Deleting…' : 'Delete'}
+                </button>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {error && (
+        <p className="history-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

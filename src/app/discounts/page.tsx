@@ -1,7 +1,6 @@
-import Workspace from '../workspace';
+import { redirect } from 'next/navigation';
 
-export const metadata = { title: 'Discounts · IOI' };
-
-export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  return <Workspace view="discounts" search={await searchParams} />;
+// Discounts became a lens on Closed Won; old links and bookmarks land there.
+export default function Page() {
+  redirect('/closed?lens=discounts');
 }
