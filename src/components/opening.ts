@@ -487,9 +487,11 @@ export type OutcomeCopy = {
  *  the accelerator would add to them if they close this period. */
 export type PipelineAtStake = { count: number; base: number; commissionable: number };
 
-export function outcomeCopy(plan: CompPlan, deal: DealInput, o: Outcome, ptd: PeriodToDate, pipeline?: PipelineAtStake): OutcomeCopy {
+export function outcomeCopy(plan: CompPlan, deal: DealInput, o: Outcome, ptd: PeriodToDate, pipeline?: PipelineAtStake, lastPeriod = false): OutcomeCopy {
   const { r } = o;
   const noun = periodNoun(plan);
+  // A deal booked back into the period just ended reads as "that month".
+  const thisNoun = lastPeriod ? `that ${noun}` : `this ${noun}`;
   const retro = plan.accelerator_style === 'retro_bump';
   // The step each state is about: the one this deal reaches, or (blocked)
   // the one full price would reach, or (held, past) the next one up. A
@@ -599,15 +601,15 @@ export function outcomeCopy(plan: CompPlan, deal: DealInput, o: Outcome, ptd: Pe
             : 0;
       const onQuotes =
         quotesWorth >= 1
-          ? `about ${fmtMoney(quotesWorth)} on your ${pipeline!.count === 1 ? 'open quote' : `${pipeline!.count} open quotes`} if ${pipeline!.count === 1 ? 'it closes' : 'they close'} this ${noun}`
+          ? `about ${fmtMoney(quotesWorth)} on your ${pipeline!.count === 1 ? 'open quote' : `${pipeline!.count} open quotes`} if ${pipeline!.count === 1 ? 'it closes' : 'they close'} ${thisNoun}`
           : '';
       return {
         ...base,
         secondary: { label: 'Commission left on the table', value: o.atStake, tone: 'red', signed: false, caption: safeCaptionBlocked },
         sentence: retro
           ? closedWorth >= 1
-            ? `A ${pct} discount is what's keeping this under ${under}. Crossing it would add ${fmtMoney(closedWorth)} to what you've already closed this ${noun}${onQuotes ? `, and ${onQuotes}` : ''}.`
-            : `A ${pct} discount is what's keeping this under ${under}. Crossing it would raise pay on every deal you close this ${noun}${onQuotes ? `: ${onQuotes}` : ''}.`
+            ? `A ${pct} discount is what's keeping this under ${under}. Crossing it would add ${fmtMoney(closedWorth)} to what you've already closed ${thisNoun}${onQuotes ? `, and ${onQuotes}` : ''}.`
+            : `A ${pct} discount is what's keeping this under ${under}. Crossing it would raise pay on every deal you close ${thisNoun}${onQuotes ? `: ${onQuotes}` : ''}.`
           : `A ${pct} discount is what's keeping this under ${under}. Crossing it would raise pay ${to}on every deal after this one${onQuotes ? `: ${onQuotes}` : ''}.`,
         detail: null,
       };
@@ -623,7 +625,7 @@ export function outcomeCopy(plan: CompPlan, deal: DealInput, o: Outcome, ptd: Pe
               signed: true,
               caption: safeCaptionCrossed,
             },
-            sentence: `This deal crosses ${th}, so every deal you’ve closed this ${noun} now pays ${paysMore}.`,
+            sentence: `This deal crosses ${th}, so every deal you’ve closed ${thisNoun} now pays ${paysMore}.`,
             detail: residual,
           }
         : {
@@ -656,10 +658,10 @@ export function outcomeCopy(plan: CompPlan, deal: DealInput, o: Outcome, ptd: Pe
         ...base,
         secondary: null,
         sentence: retro
-          ? `You’re past your accelerator. Every deal this ${noun}, including this one, pays ${paysMore}.${
+          ? `You’re past your accelerator. Every deal ${thisNoun}, including this one, pays ${paysMore}.${
               nextStep ? ` Another ${toNext} makes it ${fmtPctShort(nextStep.rate)}.` : ''
             }`
-          : `You’re past your accelerator. Every deal this ${noun}, including this one, earns ${accelRate}.${
+          : `You’re past your accelerator. Every deal ${thisNoun}, including this one, earns ${accelRate}.${
               nextStep ? ` Another ${toNext} and every deal after that earns ${fmtRateShort(plan, nextStep.rate)}.` : ''
             }`,
         detail: null,

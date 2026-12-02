@@ -122,6 +122,13 @@ function localDay(iso: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** The period a day falls in, named the way the rep reads it: "November", or "Q3" for a quarter. */
+function periodName(period: 'month' | 'quarter', ymd: string): string {
+  const [y, m] = ymd.split('-').map(Number);
+  return period === 'quarter' ? `Q${Math.floor((m - 1) / 3) + 1}` : new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'long' });
+}
+const quarterOf = (ymd: string) => `${ymd.slice(0, 4)}-${Math.floor((Number(ymd.slice(5, 7)) - 1) / 3)}`;
+
 export default function DealStage({
   plan,
   ptd: ptdIn,
@@ -135,6 +142,7 @@ export default function DealStage({
   after,
   onUpdateDeal,
   calendar,
+  lastPtd = null,
   targets,
   quotes = [],
   onSaveQuote,
@@ -158,9 +166,11 @@ export default function DealStage({
   onSave: (deal: DealInput, meta?: BookMeta) => Promise<{ error?: string }>;
   /** Saves changes to a booked deal reopened from the booked list. */
   onUpdateDeal?: (id: string, deal: DealInput, meta?: BookMeta) => Promise<{ error?: string }>;
-  /** Today and the period's first day in the rep's zone ('YYYY-MM-DD'): the
-   *  range a booked day can be picked from. */
-  calendar?: { today: string; periodStart: string };
+  /** Today, the period's first day and the one before it, in the rep's zone
+   *  ('YYYY-MM-DD'): the range a booked day can be picked from. */
+  calendar?: { today: string; periodStart: string; lastStart: string };
+  /** Where the period just ended stands, for a deal booked into it late. */
+  lastPtd?: PeriodToDate | null;
   /** The rep's own discount targets, shown where each discount is typed. */
   targets?: Targets;
   initialDeal?: DealInput;
@@ -225,19 +235,26 @@ export default function DealStage({
   const [editing, setEditing] = useState<{ id: string; deal: DealInput; row: DealRow } | null>(
     initialEdit ? { id: initialEdit.id, deal: dealFromRow(initialEdit), row: initialEdit } : null,
   );
+  const [bookedOn, setBookedOn] = useState(initialEdit ? localDay(initialEdit.created_at) : (calendar?.today ?? ''));
+  // A deal closed in the period just ended and found after it is priced there:
+  // against what that period had booked, at the rate it paid.
+  const late = Boolean(calendar && lastPtd && bookedOn && bookedOn < calendar.periodStart);
   // A booked deal in the card is priced against the period without itself,
-  // or it would count twice.
+  // or it would count twice (only when it is in the period being priced).
   const ptdBooked = useMemo<PeriodToDate>(() => {
-    if (!editing) return ptdIn;
+    const base = late && lastPtd ? lastPtd : ptdIn;
+    if (!editing || !calendar) return base;
+    const rowLate = localDay(editing.row.created_at) < calendar.periodStart;
+    if (rowLate !== late) return base;
     const r = editing.row;
     return {
-      ...ptdIn,
-      creditBooked: Math.max(0, ptdIn.creditBooked - r.quota_credit),
-      commissionBooked: Math.max(0, ptdIn.commissionBooked - r.commission_base),
-      earnedBooked: Math.max(0, ptdIn.earnedBooked - r.commission_earned),
-      hardwareBooked: Math.max(0, (ptdIn.hardwareBooked ?? 0) - (r.hardware_commission ?? 0)),
+      ...base,
+      creditBooked: Math.max(0, base.creditBooked - r.quota_credit),
+      commissionBooked: Math.max(0, base.commissionBooked - r.commission_base),
+      earnedBooked: Math.max(0, base.earnedBooked - r.commission_earned),
+      hardwareBooked: Math.max(0, (base.hardwareBooked ?? 0) - (r.hardware_commission ?? 0)),
     };
-  }, [ptdIn, editing]);
+  }, [ptdIn, lastPtd, late, editing, calendar]);
   const qtdBooked = useMemo<QuarterToDate | null | undefined>(() => {
     if (!editing || !qtdIn) return qtdIn;
     return {
@@ -246,7 +263,6 @@ export default function DealStage({
     };
   }, [qtdIn, editing]);
   const [bookName, setBookName] = useState(initialEdit?.name ?? startQuote?.name ?? '');
-  const [bookedOn, setBookedOn] = useState(initialEdit ? localDay(initialEdit.created_at) : (calendar?.today ?? ''));
   // "Booked" says its piece and goes, so it never sits on the next deal.
   useEffect(() => {
     if (!msg.booked && !msg.updated && !msg.quoted) return;
@@ -293,6 +309,12 @@ export default function DealStage({
   const [basisMode, setBasisMode] = useState<'expected' | 'booked'>('expected');
   const basis = useMemo(() => {
     if (variant !== 'app' || demo) return null;
+    // Closed in the period just ended: priced there, on what it had booked.
+    // Its quarter is today's unless that period was in the quarter before.
+    if (late && calendar) {
+      const sameQuarter = quarterOf(calendar.lastStart) === quarterOf(calendar.periodStart);
+      return { kind: 'booked' as const, ptd: ptdBooked, qtd: sameQuarter ? (qtdBooked ?? null) : null, commits: [] as Quote[], siblings: [] as Quote[], account: null, ids: new Set<string>() };
+    }
     const ownAccount = savedAccount?.oneDecision ? savedAccount : null;
     const siblings = ownAccount ? quotes.filter((q) => q.accountId === ownAccount.id && q.id !== activeQuote) : [];
     const sibIds = new Set(siblings.map((q) => q.id));
@@ -310,7 +332,7 @@ export default function DealStage({
     }
     const run = closeWith(plan, ptdBooked, qtdBooked ?? null, [...commits, ...siblings].map((q) => q.deal));
     return { kind: 'expected' as const, ptd: run.after, qtd: run.quarter, commits, siblings, account: ownAccount, ids };
-  }, [variant, demo, savedAccount, quotes, activeQuote, active, plan, ptdBooked, qtdBooked, basisMode]);
+  }, [variant, demo, late, calendar, savedAccount, quotes, activeQuote, active, plan, ptdBooked, qtdBooked, basisMode]);
   const ptd = basis?.ptd ?? ptdBooked;
   const qtd = basis ? basis.qtd : qtdBooked;
 
@@ -339,7 +361,7 @@ export default function DealStage({
     }
     return { count: others.length, base, commissionable };
   }, [quotes, activeQuote, plan, ptd, basis]);
-  const copy = useMemo(() => outcomeCopy(plan, deal, o, ptd, pipelineAtStake), [plan, deal, o, ptd, pipelineAtStake]);
+  const copy = useMemo(() => outcomeCopy(plan, deal, o, ptd, pipelineAtStake, late), [plan, deal, o, ptd, pipelineAtStake, late]);
   // Independent of the accelerator's own outcome above — this deal can cross
   // the accelerator and cost a quarterly kicker tier at the same time. null
   // whenever the plan has no quarterly_kicker or qtd wasn't fetched.
@@ -885,7 +907,11 @@ export default function DealStage({
   const named = (qs: Quote[]) => listOf(qs.map((q) => q.name.trim() || 'an unnamed quote'));
   const basisLine = basis ? (
     <p className="dc-basis">
-      {basis.kind === 'next' ? (
+      {late && calendar ? (
+        <>
+          Priced as {periodName(plan.period, calendar.lastStart)}, the {noun} it closed in: what you&rsquo;d booked by then, at the rate it paid.
+        </>
+      ) : basis.kind === 'next' ? (
         <>
           You called this for next {noun}, so it&rsquo;s priced as next {noun}, from zero
           {basis.siblings.length > 0 && basis.account ? <>, with the rest of {basis.account.name}</> : null}. This {noun}&rsquo;s
@@ -1076,7 +1102,7 @@ export default function DealStage({
                 ) : app ? (
                   <div className="dc-sec">
                     {basisLine}
-                    <DealResult plan={plan} deal={deal} ptd={ptd} o={o} copy={copy} kicker={xCopy} slider={slider} facts={rows} />
+                    <DealResult plan={plan} deal={deal} ptd={ptd} o={o} copy={copy} kicker={xCopy} slider={slider} facts={rows} lastPeriod={late} />
                   </div>
                 ) : (
                   <>
@@ -1163,11 +1189,14 @@ export default function DealStage({
                           <input
                             className="field-input"
                             type="date"
-                            min={calendar?.periodStart}
+                            min={calendar?.lastStart}
                             max={calendar?.today}
                             value={bookedOn}
                             onChange={(e) => setBookedOn(e.target.value)}
                           />
+                          {late && calendar && (
+                            <span className="field-note book-late">Counts in {periodName(plan.period, calendar.lastStart)}, not this {noun}.</span>
+                          )}
                         </label>
                       </div>
                     )}

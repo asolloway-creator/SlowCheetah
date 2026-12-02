@@ -222,6 +222,8 @@ export default function DevScreens({ view, tab = 'home', open = {} }: { view: st
         onUpdateDeal={ok}
         onRate={ok}
         calendar={{ ...cal, today }}
+        // Last month finished past the accelerator: a deal booked back into it is priced there.
+        lastPtd={pipe ? { creditBooked: 80000, commissionBooked: 6400, earnedBooked: 6400, hardwareBooked: 0 } : null}
         targets={{ software: 5, services: 20 }}
         onTarget={ok}
         accounts={accounts}

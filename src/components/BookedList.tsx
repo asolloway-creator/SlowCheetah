@@ -50,7 +50,7 @@ export default function BookedList({
   report?: boolean;
   /** ARR booked without a quote (an upsell, say): entered right here. */
   accounts?: DealAccount[];
-  calendar?: { today: string; periodStart: string };
+  calendar?: { today: string; periodStart: string; lastStart: string };
   onAddBooked?: (i: BookedInput) => Promise<{ error?: string }>;
   onDelete: (id: string) => Promise<{ error?: string }>;
   /** Opens a booked deal in the card to change it. */

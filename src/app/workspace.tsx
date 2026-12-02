@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { currentUser, getCompPlan, getOpening, getPeriodToDate, getQuarterToDate, getTargets, listAccounts, listDeals, listLost, listQuotes, repTimeZone } from '@/lib/queries';
 import { calendarInZone } from '@/lib/calc';
-import { lastPeriodCredit, nextPeriodStart, quarterView } from '@/lib/rollover';
+import { lastPeriodCredit, lastPeriodPosition, nextPeriodStart, quarterView } from '@/lib/rollover';
 import {
   deleteDealAction,
   deleteQuoteAction,
@@ -64,6 +64,8 @@ export default async function Workspace({ view, search = {} }: { view: View; sea
   // The quarter as one timeline, and how the period just ended came out.
   const quarter = qtd ? quarterView(deals, qtd.saasArrBooked, calendar.today, timeZone) : null;
   const lastCredit = lastPeriodCredit(plan.period, calendar.periodStart, deals, saved, timeZone);
+  // Where the period just ended stands, for a deal booked into it late.
+  const lastPtd = lastPeriodPosition(plan, calendar.periodStart, deals, saved, timeZone).ptd;
 
   return (
     <PipelineHome
@@ -93,6 +95,7 @@ export default async function Workspace({ view, search = {} }: { view: View; sea
       calendar={calendar}
       quarter={quarter}
       lastCredit={lastCredit}
+      lastPtd={lastPtd}
       accounts={accounts}
       onForecast={setForecastAction}
       onUpdateAccount={updateAccountAction}

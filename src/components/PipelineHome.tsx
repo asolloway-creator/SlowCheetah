@@ -74,6 +74,7 @@ export default function PipelineHome({
   onWithdrawOffer,
   quarter = null,
   lastCredit = 0,
+  lastPtd = null,
   onUnit,
   onCloseDate,
   lost = [],
@@ -99,6 +100,8 @@ export default function PipelineHome({
    *  quota credit the period just ended came to. */
   quarter?: QuarterView | null;
   lastCredit?: number;
+  /** Where the period just ended stands: what a deal booked into it late is priced against. */
+  lastPtd?: PeriodToDate | null;
   /** ARR or MRR on screen, saved with the plan. */
   onUnit?: (unit: 'arr' | 'mrr') => Promise<Result>;
   /** When the rep expects open quotes to close. */
@@ -195,6 +198,7 @@ export default function PipelineHome({
         qtd={qtd}
         demo={false}
         variant="app"
+        lastPtd={lastPtd}
         onSave={onSave}
         onUpdateDeal={onUpdateDeal}
         calendar={calendar}

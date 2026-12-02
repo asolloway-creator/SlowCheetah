@@ -31,7 +31,7 @@ export default function AddBooked({
 }: {
   plan: CompPlan;
   accounts: DealAccount[];
-  calendar: { today: string; periodStart: string };
+  calendar: { today: string; periodStart: string; lastStart: string };
   onAdd: (i: BookedInput) => Promise<{ error?: string }>;
 }) {
   const [open, setOpen] = useState(false);
@@ -132,12 +132,17 @@ export default function AddBooked({
               id="abDay"
               className="field-input"
               type="date"
-              min={calendar.periodStart}
+              min={calendar.lastStart}
               max={calendar.today}
               value={day}
               onChange={(e) => setDay(e.target.value)}
             />
           </div>
+          {day < calendar.periodStart && (
+            <p className="field-note book-late">
+              Counts in {plan.period === 'quarter' ? 'last quarter' : new Date(Number(calendar.lastStart.slice(0, 4)), Number(calendar.lastStart.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long' })}, not this {plan.period}.
+            </p>
+          )}
         </div>
         <div className="field">
           <label className="field-label" htmlFor="abAcct">

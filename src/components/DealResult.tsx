@@ -7,6 +7,7 @@ import { fmt, fmtMoney, fmtRatePct } from '@/lib/format';
 import TweenedMoney from '@/components/TweenedMoney';
 import Ledger, { type LedgerRow } from '@/components/Ledger';
 import KickerOutcome from '@/components/KickerOutcome';
+import QuotaStanding from '@/components/QuotaStanding';
 import { costOf, type KickerOutcomeCopy, type Outcome, type OutcomeCopy } from '@/components/opening';
 
 /**
@@ -27,6 +28,7 @@ export default function DealResult({
   kicker,
   slider,
   facts,
+  lastPeriod = false,
 }: {
   plan: CompPlan;
   deal: DealInput;
@@ -36,6 +38,8 @@ export default function DealResult({
   kicker: KickerOutcomeCopy | null;
   slider: ReactNode;
   facts: LedgerRow[];
+  /** Booked back into the period just ended. */
+  lastPeriod?: boolean;
 }) {
   const { r } = o;
   const lost = Math.max(0, o.atStake);
@@ -115,6 +119,8 @@ export default function DealResult({
           <KickerOutcome copy={kicker} />
         </div>
       )}
+
+      <QuotaStanding plan={plan} ptd={ptd} credit={r.credit} lastPeriod={lastPeriod} />
 
       <div className="dr-slider">{slider}</div>
       <Ledger className="dr-facts" rows={facts} />

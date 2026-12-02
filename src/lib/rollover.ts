@@ -1,4 +1,4 @@
-import type { Period } from '@/lib/calc';
+import { currentOpening, periodToDateFrom, withPeriodOpening, type CompPlan, type Opening, type Period, type PeriodToDate } from '@/lib/calc';
 
 /**
  * What carries across the line between one period and the next: the quarter
@@ -102,4 +102,30 @@ export function nextPeriodStart(period: Period, periodStart: string): string {
 /** Whole days from one 'YYYY-MM-DD' to another. */
 export function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+}
+
+/**
+ * Where the period just ended stood, rebuilt from its deals (and the rep's
+ * starting point, when that is still the one saved for it). This is what a
+ * deal booked late is priced against: a deal closed on the 30th but found on
+ * the 1st counts in the month it closed, at the rate that month paid.
+ * `excludeId` leaves out a deal being changed, so it isn't counted twice.
+ */
+export function lastPeriodPosition(
+  plan: CompPlan,
+  periodStart: string,
+  rows: { id?: string; created_at: string; quota_credit: number; commission_base: number; commission_earned: number; hardware_commission?: number }[],
+  saved: Opening | null,
+  timeZone: string,
+  excludeId?: string,
+): { ptd: PeriodToDate; opening: Opening | null } {
+  const prev = previousPeriod(plan.period, periodStart);
+  const inside = rows.filter((d) => {
+    if (excludeId && d.id === excludeId) return false;
+    const day = dayInZone(d.created_at, timeZone);
+    return day >= prev.start && day < periodStart;
+  });
+  // The plan's own "starting point" only ever applies to the period it was entered for.
+  const opening = currentOpening(saved, prev.key);
+  return { ptd: withPeriodOpening(plan, periodToDateFrom(inside), saved, prev.key), opening };
 }

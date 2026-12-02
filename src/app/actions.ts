@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { currentUser, getCompPlan, getOpening, getPeriodToDate, getTargets, repTimeZone } from '@/lib/queries';
+import { currentUser, getCompPlan, getOpening, getPeriodToDate, getTargets, listDeals, repTimeZone } from '@/lib/queries';
 import { LINES, type Line } from '@/components/discounts';
 import {
   calc,
@@ -23,7 +23,7 @@ import {
   type QuarterlyKickerTier,
 } from '@/lib/calc';
 import { serviceClient } from '@/lib/supabase/service';
-import { nextPeriodStart } from '@/lib/rollover';
+import { lastPeriodPosition, nextPeriodStart } from '@/lib/rollover';
 
 export type Result = { error?: string };
 
@@ -108,7 +108,11 @@ async function priceForBooking(userId: string, input: DealInput, meta: BookMeta 
   const cal = calendarInZone(compPlan.period, tz);
   const bookedOn = meta?.bookedOn && DAY.test(meta.bookedOn) ? meta.bookedOn : cal.today;
   if (bookedOn > cal.today) return { error: 'Pick today or an earlier day for when it was booked.' } as const;
-  if (bookedOn < cal.periodStart) return { error: 'Pick a day in this period. Deals from earlier periods go in what you’d booked before IOI.' } as const;
+  // A deal can be booked late: closed on the last day of a month and not
+  // found until the next. It counts in the period it closed in. Further back
+  // than that, it belongs in what the rep had booked before IOI.
+  if (bookedOn < cal.lastStart) return { error: 'Pick a day in this period or the one before it. Anything older goes in what you’d booked before IOI.' } as const;
+  const late = bookedOn < cal.periodStart;
 
   // Recompute against the live period rather than trusting the browser.
   //
@@ -133,6 +137,15 @@ async function priceForBooking(userId: string, input: DealInput, meta: BookMeta 
   // all but a genuinely simultaneous double-submit.
   async function readPtd() {
     try {
+      if (late) {
+        // Priced against the period it closed in, as that period stood
+        // without this deal: its own deals, and its starting point if that
+        // is still the one saved for it.
+        const since = new Date(middayInZone(cal.lastStart, tz).getTime() - 86400000);
+        const [rows, saved] = await Promise.all([listDeals(userId, { since }), getOpening(userId)]);
+        const { ptd: before, opening } = lastPeriodPosition(compPlan, cal.periodStart, rows, saved, tz, excludeId);
+        return { ...before, deals: [], opening };
+      }
       const all = await getPeriodToDate(userId, compPlan);
       if (!excludeId) return all;
       // Editing: the period as it stands without this deal's old numbers.

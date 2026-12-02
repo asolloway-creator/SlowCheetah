@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { calc, LOST_REASONS, pipeline, type CompPlan, type DealAccount, type DealInput, type LostReason, type PeriodToDate, type QuarterToDate, type Quote } from '@/lib/calc';
 import { fmt, fmtCredit, fmtMoney, fmtRev, periodNoun, revUnit, revWord } from '@/lib/format';
+import { attainment, pctText } from '@/lib/quota';
 import { tierName } from '@/components/opening';
 
 /** A quote's own label, or what it is when it has none: "$2,084/mo · 2 units". */
@@ -308,6 +309,7 @@ function QuoteRow({
           <span className="pipe-row-name">{quoteLabel(q)}</span>
           <span className="pipe-row-size">
             {sizeOf(q.deal, plan)}
+            {plan.quota > 0 ? ` · ${pctText(attainment(plan, pay.credit))} of quota` : ''}
             {pay.crossesAccelerator ? ' · crosses your accelerator' : ''}
           </span>
         </span>

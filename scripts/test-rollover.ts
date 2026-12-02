@@ -2,7 +2,8 @@
 // day is read in the rep's own zone, the quarter splits into months with the
 // pre-IOI part left over, and the period just ended is found and totaled.
 // Run: npx tsx scripts/test-rollover.ts
-import { dayInZone, lastPeriodCredit, previousPeriod, quarterView } from '@/lib/rollover';
+import { calc, calendarInZone, DEMO_PLAN } from '@/lib/calc';
+import { dayInZone, lastPeriodCredit, lastPeriodPosition, previousPeriod, quarterView } from '@/lib/rollover';
 
 let pass = 0;
 let fail = 0;
@@ -43,6 +44,37 @@ check('last month is its deals, in the rep’s own zone', lastPeriodCredit('mont
 check('the same deals in UTC lose the late-night one', lastPeriodCredit('month', '2026-11-01', deals, null, 'UTC') === 20000);
 check('a saved starting point for last month is added', lastPeriodCredit('month', '2026-11-01', deals, { periodKey: '2026-10', credit: 3000 }, NY) === 28000);
 check('one for another month is not', lastPeriodCredit('month', '2026-11-01', deals, { periodKey: '2026-09', credit: 3000 }, NY) === 25000);
+
+// ── A deal closed on the 30th and found on the 1st ──────────────────────────
+const dec1 = new Date('2026-12-01T15:00:00Z');
+const cal = calendarInZone('month', NY, dec1);
+check('the calendar knows last month starts Nov 1', cal.lastStart === '2026-11-01' && cal.periodStart === '2026-12-01', cal.lastStart);
+check('last month from January is December', calendarInZone('month', NY, new Date('2027-01-05T15:00:00Z')).lastStart === '2026-12-01');
+check('last quarter from January is Q4', calendarInZone('quarter', NY, new Date('2027-01-05T15:00:00Z')).lastStart === '2026-10-01');
+
+const row = (id: string, at: string, credit: number, base: number) => ({ id, created_at: at, quota_credit: credit, commission_base: base, commission_earned: base, hardware_commission: 0 });
+const rows = [
+  row('a', '2026-11-10T16:00:00Z', 10000, 800),
+  row('b', '2026-11-20T16:00:00Z', 20000, 1600),
+  row('c', '2026-12-01T16:00:00Z', 5000, 400), // booked Dec 1 (the late one, as it sits now)
+];
+const pos = lastPeriodPosition(DEMO_PLAN, cal.periodStart, rows, null, NY);
+check('last month is its own deals only', pos.ptd.creditBooked === 30000 && pos.ptd.commissionBooked === 2400, String(pos.ptd.creditBooked));
+const without = lastPeriodPosition(DEMO_PLAN, cal.periodStart, rows, null, NY, 'a');
+check('a deal being changed is left out of its own period', without.ptd.creditBooked === 20000, String(without.ptd.creditBooked));
+check('a Dec deal never counts in last month', pos.ptd.creditBooked === 30000);
+const withOpening = lastPeriodPosition(DEMO_PLAN, cal.periodStart, rows, { periodKey: '2026-11', credit: 7000, quarterKey: '2026-Q4', quarterArr: null }, NY);
+check('last month’s starting point is added when it is the saved one', withOpening.ptd.creditBooked === 37000 && withOpening.opening?.credit === 7000, String(withOpening.ptd.creditBooked));
+const otherOpening = lastPeriodPosition(DEMO_PLAN, cal.periodStart, rows, { periodKey: '2026-12', credit: 7000, quarterKey: '2026-Q4', quarterArr: null }, NY);
+check('this month’s starting point is not last month’s', otherOpening.ptd.creditBooked === 30000 && otherOpening.opening === null);
+
+// Priced there, the deal sees November's pool: a deal that crosses the accelerator
+// there crosses it for November, not December.
+const deal = { oneTime: 0, subscription: 10000, subMode: 'acv' as const, units: 1, oneTimeDiscountPct: 0, subscriptionDiscountPct: 0 };
+const novPool = calc(DEMO_PLAN, deal, pos.ptd);
+const decPool = calc(DEMO_PLAN, deal, { creditBooked: 5000, commissionBooked: 400, earnedBooked: 400 });
+// (The demo plan counts units, so one deal adds one.)
+check('the same deal prices against the pool it closed in', novPool.creditAfter === pos.ptd.creditBooked + 1 && decPool.creditAfter === 5001, `${novPool.creditAfter} ${decPool.creditAfter}`);
 
 console.log(`\n${pass} passed${fail ? `, ${fail} FAILED` : ''}`);
 if (fail) process.exit(1);

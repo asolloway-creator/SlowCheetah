@@ -814,6 +814,8 @@ export type Calendar = {
   today: string;
   /** First day of the plan's period, 'YYYY-MM-DD'. */
   periodStart: string;
+  /** First day of the period before it: how far back a late booking can reach. */
+  lastStart: string;
   /** Days left in the plan's period, today included. */
   daysLeft: number;
   /** Days left in the calendar quarter, today included. */
@@ -839,6 +841,11 @@ export function calendarInZone(period: Period, timeZone: string, now = new Date(
   return {
     today: ymd(y, m, d),
     periodStart: ymd(y, period === 'quarter' ? qStart : m, 1),
+    // Date.UTC rolls a negative month back into the year before.
+    lastStart: (() => {
+      const l = new Date(Date.UTC(y, (period === 'quarter' ? qStart : m) - (period === 'quarter' ? 3 : 1), 1));
+      return ymd(l.getUTCFullYear(), l.getUTCMonth(), 1);
+    })(),
     daysLeft: (period === 'quarter' ? quarterEnd : monthEnd) - todayN + 1,
     quarterDaysLeft: quarterEnd - todayN + 1,
   };
