@@ -9,13 +9,12 @@ import { Icon, type IconName } from '@/components/app/icons';
 import { NAV_COOKIE } from '@/components/app/nav';
 import FindDeal, { type FindItem } from '@/components/app/FindDeal';
 
-export type View = 'home' | 'deals' | 'forecast' | 'pipeline' | 'closed' | 'discounts' | 'plan';
+export type View = 'home' | 'deals' | 'pipeline' | 'closed' | 'discounts' | 'plan';
 
 /** The signed-in views, in the order the sidebar lists them. */
 export const VIEWS: { key: Exclude<View, 'plan'>; label: string; title: string; icon: IconName; path: string }[] = [
   { key: 'home', label: 'Home', title: 'Home', icon: 'home', path: '/' },
   { key: 'deals', label: 'Deal Desk', title: 'Deal Desk', icon: 'deal', path: '/deals' },
-  { key: 'forecast', label: 'Forecast', title: 'Forecast', icon: 'forecast', path: '/forecast' },
   { key: 'pipeline', label: 'Pipeline', title: 'Pipeline', icon: 'pipeline', path: '/pipeline' },
   { key: 'closed', label: 'Closed Won', title: 'Closed Won', icon: 'closed', path: '/closed' },
   { key: 'discounts', label: 'Discounts', title: 'Discounts', icon: 'discounts', path: '/discounts' },

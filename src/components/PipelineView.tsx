@@ -1,0 +1,273 @@
+'use client';
+
+import { useState } from 'react';
+import { calc, periodLabel, type CompPlan, type DealAccount, type DealInput, type Forecast, type LostReason, type PeriodToDate, type QuarterToDate, type Quote } from '@/lib/calc';
+import { closeLine, closeUnits, closeWith, mustClose, withCloseDate, type CloseUnit } from '@/lib/closeout';
+import { fmtCredit, fmtMoney } from '@/lib/format';
+import { unitHealth, type UnitHealth } from '@/lib/health';
+import { suggestOffer, type OfferSuggestion } from '@/lib/offers';
+import { attainment, barDomain, ladder, stepMarks } from '@/lib/quota';
+import { daysBetween, nextPeriodStart, previousPeriod } from '@/lib/rollover';
+import type { Targets } from '@/components/discounts';
+import HealthLine from '@/components/HealthLine';
+import PipelineTable, { type PipelineRow } from '@/components/PipelineTable';
+import ScenarioStrip, { type Scenario } from '@/components/ScenarioStrip';
+
+const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`);
+
+const callLabel = (period: CompPlan['period'], f: Forecast) => (f === 'commit' ? 'Commit' : f === 'stretch' ? 'Stretch' : `Next ${period}`);
+
+/**
+ * The open pipeline, in one place: where the period lands (what's booked,
+ * then Commit, then Stretch, then everything not pushed out, each with its
+ * attainment and what the period pays), how healthy what's open is, and every
+ * decision in one table to call, date, offer on or mark lost. It owns the
+ * edits as they're made, so the figures above move with the table at once.
+ * In the last week of a period it reads "Close out"; before that "Forecast";
+ * in the first, "Start of": what carried in from the last period and the pace
+ * the new one takes.
+ */
+export default function PipelineView({
+  plan,
+  ptd,
+  qtd,
+  quotes,
+  accounts,
+  deals,
+  lost,
+  calendar,
+  targets = {},
+  onForecast,
+  onCloseDate,
+  onLose,
+  onMakeOffer,
+  onWithdrawOffer,
+  openHref,
+}: {
+  plan: CompPlan;
+  ptd: PeriodToDate;
+  qtd: QuarterToDate | null;
+  quotes: Quote[];
+  accounts: DealAccount[];
+  deals: { created_at: string; kind?: 'deal' | 'upsell' }[];
+  lost: { closedAt: string; reason: string | null }[];
+  calendar: { today: string; periodStart: string; quarterDaysLeft: number };
+  /** The rep's own discount targets: an offer never goes past them. */
+  targets?: Targets;
+  onForecast?: (ids: string[], forecast: Forecast | null) => Promise<{ error?: string }>;
+  onCloseDate?: (ids: string[], date: string | null) => Promise<{ error?: string }>;
+  onLose?: (ids: string[], reason: LostReason | null) => Promise<{ error?: string }>;
+  onMakeOffer?: (id: string, deal: DealInput, expires: string) => Promise<{ error?: string }>;
+  onWithdrawOffer?: (id: string) => Promise<{ error?: string }>;
+  /** Where a decision's name links: its quote on the deal desk. */
+  openHref: (quoteId: string) => string;
+}) {
+  // A call or date shows at once; the saved one replaces it when the page refreshes.
+  const [picked, setPicked] = useState<Record<string, Forecast | null>>({});
+  const [dates, setDates] = useState<Record<string, string | null>>({});
+  const [gone, setGone] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const [offerBusy, setOfferBusy] = useState<string | null>(null);
+
+  // The first day after this period: a close date on or past it counts the
+  // decision in a later one.
+  const end = nextPeriodStart(plan.period, calendar.periodStart);
+  const live = quotes
+    .filter((q) => !gone.has(q.id))
+    .map((q) => {
+      let x: Quote = q.id in picked ? { ...q, call: picked[q.id] } : q;
+      if (q.id in dates) x = { ...x, closeDate: dates[q.id] };
+      return withCloseDate(x, end);
+    });
+  if (!live.length) return null;
+
+  const units = closeUnits(live, accounts);
+  const health = unitHealth(plan, ptd, live, accounts, calendar.today);
+  const commitL = closeLine(plan, ptd, qtd, units, 'commit');
+  const stretchL = closeLine(plan, ptd, qtd, units, 'stretch');
+  const allL = closeLine(plan, ptd, qtd, units, 'all');
+  const base = closeWith(plan, ptd, qtd, []);
+  const mc = mustClose(plan, ptd, qtd, allL);
+  const mustKeys = new Set(mc.must.map((u) => u.key));
+
+  const left = daysBetween(calendar.today, end);
+  // An offer holds through the period's last day.
+  const lastDay = new Date(Date.parse(end) - 86400000).toISOString().slice(0, 10);
+  const name = periodLabel(plan.period).split(' ')[0];
+  const closing = left <= 7;
+  // The first week of a period: what's carried in, and the pace it takes.
+  const early = daysBetween(calendar.periodStart, calendar.today) <= 6;
+  const [py, pm] = previousPeriod(plan.period, calendar.periodStart).start.split('-').map(Number);
+  const prevName = periodLabel(plan.period, new Date(py, pm - 1, 15)).split(' ')[0];
+  const isCarried = (u: CloseUnit) => u.quotes.some((q) => q.carried);
+  const carriedCount = units.filter(isCarried).length;
+  const uncalled = units.filter((u) => u.forecast === null).length;
+  const toGo = Math.max(0, plan.quota - ptd.creditBooked);
+  const perWeek = left > 0 ? toGo / (left / 7) : toGo;
+  const inReach = allL.credit - ptd.creditBooked;
+
+  // Each decision against quota, in the order of the calls.
+  const lad = ladder(plan, ptd.creditBooked, health.map((h) => ({ key: h.unit.key, forecast: h.unit.forecast, closeDate: h.unit.closeDate, credit: h.credit })));
+  const stepOf = new Map(lad.steps.map((s) => [s.key, s]));
+  const marks = stepMarks(plan);
+  const domain = barDomain(lad.withOpen, marks);
+
+  // What a sign-by offer on a decision could be, closing alongside the rest of
+  // what's called (Commit and Stretch). Single quotes only for now.
+  const offerFor = (u: CloseUnit): OfferSuggestion | null => {
+    if (!onMakeOffer || u.quotes.length !== 1 || (u.forecast !== 'commit' && u.forecast !== 'stretch')) return null;
+    const others = stretchL.units.filter((x) => x.key !== u.key).flatMap((x) => x.quotes.map((q) => q.deal));
+    return suggestOffer(plan, ptd, qtd, u.quotes[0].deal, others, targets);
+  };
+
+  const rows: PipelineRow[] = health.map((h) => {
+    const u = h.unit;
+    // This decision on its own, against where the period stands now.
+    const own = closeWith(plan, ptd, qtd, u.quotes.map((q) => q.deal));
+    const adds = own.commission - base.commission;
+    const ownPay = u.quotes.reduce((n, q) => n + calc(plan, q.deal, ptd).commissionEffective, 0);
+    const was = u.quotes.find((q) => q.lastCall)?.lastCall ?? null;
+    return {
+      h,
+      adds,
+      unlocks: adds - ownPay,
+      must: !early && mustKeys.has(u.key),
+      carriedFrom: isCarried(u) ? prevName : null,
+      was: was ? callLabel(plan.period, was) : null,
+      step: stepOf.get(u.key),
+      suggestion: offerFor(u),
+    };
+  });
+
+  const scenarios: [Scenario, Scenario, Scenario, Scenario] = [
+    { key: 'booked', label: 'Booked', note: 'What has closed', at: attainment(plan, ptd.creditBooked), commission: base.commission, credit: ptd.creditBooked },
+    { key: 'commit', label: 'With Commit', note: 'Only what you called Commit', at: attainment(plan, commitL.credit), commission: commitL.commission, credit: commitL.credit },
+    { key: 'stretch', label: 'With Stretch', note: 'Commit and Stretch', at: attainment(plan, stretchL.credit), commission: stretchL.commission, credit: stretchL.credit },
+    { key: 'all', label: 'Everything', note: `All but next ${plan.period}, called or not`, at: attainment(plan, allL.credit), commission: allL.commission, credit: allL.credit },
+  ];
+
+  const read = early ? (
+    <>
+      {toGo > 0 ? (
+        <>
+          To reach quota you need <b>{fmtCredit(plan, toGo)}</b> this {plan.period}: about {fmtCredit(plan, Math.round(perWeek))} a week.{' '}
+          {inReach > 0
+            ? allL.hits
+              ? `Everything you carry would get you there, ${fmtCredit(plan, allL.credit - plan.quota)} over.`
+              : `Everything you carry adds ${fmtCredit(plan, inReach)} to it.`
+            : 'You’re not carrying anything yet, so it all starts from new deals.'}
+        </>
+      ) : (
+        <>Quota is already reached this {plan.period}.</>
+      )}
+      {uncalled > 0 && carriedCount > 0 && (
+        <span className="co-hint">
+          {' '}
+          Calls reset each {plan.period}: call each one for {name} and the totals fill in. Until then {uncalled === 1 ? 'it counts' : 'they count'} only in Everything.
+        </span>
+      )}
+    </>
+  ) : (
+    <>
+      {allL.hits ? (
+        mc.must.length ? (
+          <>
+            To reach quota you can&rsquo;t lose <b>{list(mc.must.map((u) => u.label || 'an unnamed quote'))}</b>. Everything else is cushion: {fmtCredit(plan, mc.cushion)} over if it all closes.
+          </>
+        ) : (
+          <>No single decision makes or breaks quota. If everything closes you finish {fmtCredit(plan, mc.cushion)} over.</>
+        )
+      ) : (
+        <>
+          Even if everything closes, you finish <b>{fmtCredit(plan, allL.gap)} short</b> of quota.
+          {allL.crossingWorth !== null && allL.crossingWorth >= 1 && <> Reaching it would add about {fmtMoney(allL.crossingWorth)} on the month.</>}
+        </>
+      )}
+      {uncalled > 0 && (
+        <span className="co-hint">
+          {' '}
+          {uncalled === 1 ? 'One decision has' : `${uncalled} decisions have`} no call yet, so {uncalled === 1 ? 'it counts' : 'they count'} only in Everything.
+        </span>
+      )}
+    </>
+  );
+
+  async function run(go: () => Promise<{ error?: string }>) {
+    setError(null);
+    let res: { error?: string };
+    try {
+      res = await go();
+    } catch {
+      res = { error: 'Could not reach the server. Check your connection and try again.' };
+    }
+    if (res.error) setError(res.error);
+  }
+  const ids = (h: UnitHealth) => h.unit.quotes.map((q) => q.id);
+
+  function call(h: UnitHealth, f: Forecast) {
+    const next = h.unit.forecast === f ? null : f;
+    setPicked((c) => ({ ...c, ...Object.fromEntries(ids(h).map((id) => [id, next])) }));
+    // Called in for this period: a date that kept it out goes, as it does on the server.
+    if ((next === 'commit' || next === 'stretch') && h.unit.closeDate && h.unit.closeDate >= end) {
+      setDates((c) => ({ ...c, ...Object.fromEntries(ids(h).map((id) => [id, null])) }));
+    }
+    if (onForecast) void run(() => onForecast(ids(h), next));
+  }
+  function closeOn(h: UnitHealth, date: string | null) {
+    setDates((c) => ({ ...c, ...Object.fromEntries(ids(h).map((id) => [id, date])) }));
+    if (onCloseDate) void run(() => onCloseDate(ids(h), date));
+  }
+  function lose(h: UnitHealth, reason: LostReason | null) {
+    if (!onLose) return;
+    setGone((g) => new Set([...g, ...ids(h)]));
+    void run(() => onLose(ids(h), reason));
+  }
+  async function offer(q: Quote, deal: DealInput | null) {
+    const act = deal ? onMakeOffer && (() => onMakeOffer(q.id, deal, lastDay)) : onWithdrawOffer && (() => onWithdrawOffer(q.id));
+    if (!act) return;
+    setOfferBusy(q.id);
+    await run(act);
+    setOfferBusy(null);
+  }
+
+  return (
+    <>
+      <section className="pv-top" aria-labelledby="pv-h">
+        <header className="co-head">
+          <h2 id="pv-h" className="cd-h">
+            {early ? `Start of ${name}` : closing ? `Close out ${name}` : `Forecast ${name}`}
+          </h2>
+          <p className="co-sub">
+            {early
+              ? `${carriedCount ? `Carrying ${carriedCount} open ${carriedCount === 1 ? 'decision' : 'decisions'} from ${prevName}` : `Nothing carried over from ${prevName}`} · `
+              : ''}
+            {left > 0 ? `${left} ${left === 1 ? 'day' : 'days'} left` : 'Last day'} · {fmtCredit(plan, ptd.creditBooked)} booked of {fmtCredit(plan, plan.quota)}
+            {!early && (ptd.creditBooked < plan.quota ? ` · ${fmtCredit(plan, plan.quota - ptd.creditBooked)} to go` : ' · quota reached')}
+          </p>
+        </header>
+        <ScenarioStrip plan={plan} ladder={lad} scenarios={scenarios} all={allL} read={read} />
+        <HealthLine plan={plan} ptd={ptd} qtd={qtd} units={health} deals={deals} lost={lost} calendar={calendar} />
+      </section>
+      <PipelineTable
+        plan={plan}
+        rows={rows}
+        domain={domain}
+        marks={marks}
+        today={calendar.today}
+        lastDay={lastDay}
+        early={early}
+        offerBusy={offerBusy}
+        onCall={call}
+        onCloseDate={closeOn}
+        onLose={onLose ? lose : undefined}
+        onOffer={(q, d) => void offer(q, d)}
+        openHref={openHref}
+      />
+      {error && (
+        <p className="history-error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}

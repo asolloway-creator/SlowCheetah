@@ -16,17 +16,21 @@ export default function QuotaStanding({ plan, ptd, credit, lastPeriod = false }:
   const domain = barDomain(s.after, marks);
   const noun = plan.period === 'quarter' ? 'quarter' : 'month';
 
+  const adds = fmtCredit(plan, credit);
   const note = s.crossesQuota ? (
     <>
-      <b>Takes you past quota.</b> {s.over > 0 ? `${fmtCredit(plan, s.over)} over it.` : 'Right on it.'}
+      <b>Adds {adds} and takes you past quota.</b> {s.over > 0 ? `${fmtCredit(plan, s.over)} over it.` : 'Right on it.'}
     </>
   ) : s.wasPast ? (
     <>
-      Already past quota. This adds {pctText(s.share)} of it on top.
+      Already past quota. <b>Adds {adds}</b> on top.
     </>
   ) : (
     <>
-      <b>{pctText(s.share)} of {lastPeriod ? `that ${noun}’s` : `your ${noun}’s`} quota.</b> {fmtCredit(plan, s.toGo)} to go after it.
+      <b>
+        Adds {adds}, {pctText(s.share)} of {lastPeriod ? `that ${noun}’s` : `your ${noun}’s`} quota.
+      </b>{' '}
+      {fmtCredit(plan, s.toGo)} to go after it.
     </>
   );
 

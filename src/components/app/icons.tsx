@@ -1,5 +1,5 @@
 /** The sidebar's icons: 20px, drawn in currentColor at one stroke weight. */
-export type IconName = 'home' | 'deal' | 'forecast' | 'pipeline' | 'closed' | 'discounts' | 'plan' | 'plus' | 'menu' | 'close' | 'expand' | 'collapse' | 'search';
+export type IconName = 'home' | 'deal' | 'pipeline' | 'closed' | 'discounts' | 'plan' | 'plus' | 'menu' | 'close' | 'expand' | 'collapse' | 'search';
 
 const PATHS: Record<IconName, React.ReactNode> = {
   home: <path d="M3.5 9 10 3.8 16.5 9v7.2H12v-4.4H8v4.4H3.5z" />,
@@ -7,13 +7,6 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <path d="M3.5 10.3V4.2c0-.4.3-.7.7-.7h6.1l6.2 6.2-6.8 6.8z" />
       <circle cx="7.3" cy="7.3" r="1.3" />
-    </>
-  ),
-  forecast: (
-    <>
-      <circle cx="10" cy="10" r="6.5" />
-      <circle cx="10" cy="10" r="3" />
-      <path d="M10 10l4.6-4.6" />
     </>
   ),
   pipeline: <path d="M3 4h14l-5 6.2v5.3l-4 1.5v-6.8z" />,

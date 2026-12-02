@@ -4,10 +4,10 @@ import DevScreens from './DevScreens';
 /**
  * Development only: the signed-in screens on fixture data, so they can be
  * looked at and tested without signing in. Not reachable in production.
- * /dev/home · /dev/home-new · /dev/plan · /dev/plan-new; ?v=deals (or forecast,
- * pipeline, closed, discounts) for a workspace view.
+ * /dev/home · /dev/home-new · /dev/plan · /dev/plan-new; ?v=deals (or pipeline,
+ * closed, discounts) for a workspace view.
  */
-const TABS = ['home', 'deals', 'forecast', 'pipeline', 'closed', 'discounts'] as const;
+const TABS = ['home', 'deals', 'pipeline', 'closed', 'discounts'] as const;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function DevPage({
@@ -19,7 +19,7 @@ export default async function DevPage({
 }) {
   if (process.env.NODE_ENV !== 'development') notFound();
   const { view } = await params;
-  if (!['home', 'home-new', 'home-retro', 'home-crossed', 'home-recap', 'home-close', 'home-pipe', 'plan', 'plan-new'].includes(view)) notFound();
+  if (!['home', 'home-new', 'home-retro', 'home-crossed', 'home-recap', 'home-close', 'home-pipe', 'home-early', 'plan', 'plan-new'].includes(view)) notFound();
   const q = await searchParams;
   const v = one(q.v);
   const tab = TABS.find((t) => t === v) ?? 'home';

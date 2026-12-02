@@ -21,9 +21,7 @@ import DealStage from '@/components/DealStage';
 import Overview from '@/components/Overview';
 import BookedList, { DiscountsView } from '@/components/BookedList';
 import AppShell, { type View } from '@/components/app/AppShell';
-import CloseOut from '@/components/CloseOut';
-import PipelineHealth from '@/components/PipelineHealth';
-import PipelineTable from '@/components/PipelineTable';
+import PipelineView from '@/components/PipelineView';
 import NeedsYou from '@/components/NeedsYou';
 import type { FindItem } from '@/components/app/FindDeal';
 import { unitHealth } from '@/lib/health';
@@ -37,8 +35,8 @@ type BookMeta = { name?: string; bookedOn?: string; account?: AccountMeta; kind?
 /**
  * The signed-in workspace, one view at a time inside the app frame
  * (AppShell): Home (where the rep stands), the Deal desk (pricing a deal),
- * Forecast (this period's close), Pipeline (its health), Closed (what's
- * booked) and Discounts. Every view reads the same data; every save
+ * Pipeline (the period's forecast, its health and every open decision),
+ * Closed (what's booked) and Discounts. Every view reads the same data; every save
  * revalidates it. `linkBase` points the sidebar at a fixture instead of the
  * real pages (dev only), and `open` is what the deal desk opens on.
  */
@@ -176,15 +174,14 @@ export default function PipelineHome({
       }),
   ];
 
-  // Counts on the menu: decisions going cold, and the days left once the
-  // period is in its last week.
+  // The count on the menu: decisions going cold; in the last week of the
+  // period, with none cold, the days left.
   const cold = unitHealth(paying, ptd, quotes, accounts, calendar.today).filter((h) => h.flags.length > 0).length;
-  const badges = {
-    ...(cold > 0 ? { pipeline: { text: String(cold), tone: 'red' as const, label: `${cold} going cold` } } : {}),
-    ...(calendar.daysLeft <= 7
-      ? { forecast: { text: `${calendar.daysLeft}d`, tone: 'sun' as const, label: `${calendar.daysLeft} ${calendar.daysLeft === 1 ? 'day' : 'days'} left` } }
-      : {}),
-  };
+  const badges = cold > 0
+    ? { pipeline: { text: String(cold), tone: 'red' as const, label: `${cold} going cold` } }
+    : calendar.daysLeft <= 7
+      ? { pipeline: { text: `${calendar.daysLeft}d`, tone: 'sun' as const, label: `${calendar.daysLeft} ${calendar.daysLeft === 1 ? 'day' : 'days'} left` } }
+      : {};
 
   let content: React.ReactNode;
   if (view === 'deals') {
@@ -216,30 +213,10 @@ export default function PipelineHome({
         bookedHref={to('closed')}
       />
     );
-  } else if (view === 'forecast') {
-    content = (
-      <div className="as-view">
-        <CloseOut
-          plan={paying}
-          ptd={ptd}
-          qtd={qtd}
-          quotes={quotes}
-          accounts={accounts}
-          calendar={calendar}
-          onForecast={onForecast}
-          targets={targets}
-          onMakeOffer={onMakeOffer}
-          onWithdrawOffer={onWithdrawOffer}
-          onCloseDate={onCloseDate}
-          openHref={(id) => to('deals', `quote=${id}`)}
-        />
-        {!quotes.length && <p className="as-empty">No open quotes. Save a quote on the Deal Desk and it shows here to call.</p>}
-      </div>
-    );
   } else if (view === 'pipeline') {
     content = (
       <div className="as-view">
-        <PipelineHealth
+        <PipelineView
           plan={paying}
           ptd={ptd}
           qtd={qtd}
@@ -248,22 +225,15 @@ export default function PipelineHome({
           deals={deals}
           lost={lost}
           calendar={calendar}
-          onCloseDate={onCloseDate}
-          openHref={(id) => to('deals', `quote=${id}`)}
-          showList={false}
-        />
-        <PipelineTable
-          plan={paying}
-          ptd={ptd}
-          quotes={quotes}
-          accounts={accounts}
-          calendar={calendar}
+          targets={targets}
           onForecast={onForecast}
           onCloseDate={onCloseDate}
           onLose={onLoseQuotes}
+          onMakeOffer={onMakeOffer}
+          onWithdrawOffer={onWithdrawOffer}
           openHref={(id) => to('deals', `quote=${id}`)}
         />
-        {!quotes.length && <p className="as-empty">No open quotes. Save a quote on the Deal Desk and it shows here.</p>}
+        {!quotes.length && <p className="as-empty">No open quotes. Save a quote on the Deal Desk and it shows here to call.</p>}
       </div>
     );
   } else if (view === 'closed') {

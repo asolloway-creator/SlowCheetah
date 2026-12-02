@@ -14,7 +14,7 @@ import {
   type QuarterToDate,
   type Quote,
 } from '@/lib/calc';
-import { fmt, fmtCredit, fmtMoney, fmtPctShort, periodNoun, revUnit, toRev } from '@/lib/format';
+import { fmt, fmtCredit, fmtMoney, fmtPctShort, periodNoun, revUnit, revWord, toRev } from '@/lib/format';
 import QuotaLine from '@/components/QuotaLine';
 import { closeWith } from '@/lib/closeout';
 import DealForm from '@/components/DealForm';
@@ -638,15 +638,16 @@ export default function DealStage({
   }
 
   const { r } = o;
-  // The commission's base is in the figure's own caption; months_of_mrr
-  // plans have no such base to fold in, so New ARR stays here for them.
+  // What this deal adds, in the rep's own unit (MRR or ARR), after the
+  // discount: the number that counts toward quota, with list beside it when
+  // there is a discount. Not on a units plan, where a unit is the credit.
   const rows: LedgerRow[] = [
-    ...(plan.commission_style === 'months_of_mrr'
+    ...(plan.quota_basis === 'arr' || plan.commission_style === 'months_of_mrr'
       ? [
           {
-            label: 'New ARR',
-            value: <TweenedMoney value={r.subAnnual} />,
-            suffix: r.subAnnualList !== r.subAnnual ? `· ${fmtMoney(r.subAnnualList)} at list` : undefined,
+            label: `New ${revWord(plan)}`,
+            value: <TweenedMoney value={toRev(plan, r.subAnnual)} />,
+            suffix: r.subAnnualList !== r.subAnnual ? `· ${fmtMoney(toRev(plan, r.subAnnualList))} at list` : undefined,
           },
         ]
       : []),

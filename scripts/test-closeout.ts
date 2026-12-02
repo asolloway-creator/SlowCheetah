@@ -2,9 +2,10 @@
 // decide as one count as one decision, calls build the three lines, and the
 // must-close list names the decisions quota can't do without.
 // Run: npx tsx scripts/test-closeout.ts
-import { periodToDateFrom, type CompPlan, type DealInput, type Quote } from '@/lib/calc';
+import { calc, periodToDateFrom, type CompPlan, type DealInput, type Quote } from '@/lib/calc';
 import { closeLine, closeUnits, mustClose } from '@/lib/closeout';
 import { changedLines, longDay, offerLine, suggestOffer } from '@/lib/offers';
+import { ladder } from '@/lib/quota';
 
 let pass = 0;
 let fail = 0;
@@ -48,6 +49,16 @@ check('short line knows what crossing is worth', commit.crossingWorth !== null &
 const mc = mustClose(plan, ptd, null, all);
 check('must-close names the group and A, not B', mc.must.map((u) => u.label).sort().join(',') === 'Deal a,Group', mc.must.map((u) => u.label).join(','));
 check('cushion is what everything clears quota by', Math.round(mc.cushion) === 3000, String(mc.cushion));
+
+// The pipeline view reads the same decisions two ways: the scenario columns
+// (closeLine) and the quota bar and rows (ladder). They must agree.
+const lad = ladder(plan, ptd.creditBooked, units.map((u) => ({
+  key: u.key, forecast: u.forecast, closeDate: u.closeDate, credit: u.quotes.reduce((n, x) => n + calc(plan, x.deal, ptd).credit, 0),
+})));
+check('the bar and the columns agree on Commit', Math.abs(lad.withCommit * plan.quota - commit.credit) < 0.01, `${lad.withCommit * plan.quota} ${commit.credit}`);
+check('the bar and the columns agree on Stretch', Math.abs(lad.withStretch * plan.quota - best.credit) < 0.01);
+check('the bar and the columns agree on Everything', Math.abs(lad.withOpen * plan.quota - all.credit) < 0.01);
+check('the bar names the decision that crosses quota', lad.steps.filter((x) => x.crossesQuota).length === 1);
 
 const separate = closeUnits(quotes, [{ id: 'g', name: 'Group', oneDecision: false }]);
 check('separate decisions stay separate', separate.length === 5);

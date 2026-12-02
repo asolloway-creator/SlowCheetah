@@ -140,7 +140,7 @@ export default function DevScreens({ view, tab = 'home', open = {} }: { view: st
       />
     );
   }
-  if (view === 'home-close' || view === 'home-pipe') {
+  if (view === 'home-close' || view === 'home-pipe' || view === 'home-early') {
     // The last days of a month: booked deals short of quota, open quotes
     // including one account that decides as one and one that doesn't, and
     // calls on some of them. Sells equipment; services can't be discounted.
@@ -152,8 +152,10 @@ export default function DevScreens({ view, tab = 'home', open = {} }: { view: st
     const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
     // home-pipe: the middle of the month, with close dates, pushes, old and
     // quiet quotes, and losses, for pipeline health.
-    const pipe = view === 'home-pipe';
-    const today = `${cal.periodStart.slice(0, 8)}${String(pipe ? 14 : last - 2).padStart(2, '0')}`;
+    // home-early: the third day of the month, with what carried in from the last one.
+    const early = view === 'home-early';
+    const pipe = view === 'home-pipe' || early;
+    const today = `${cal.periodStart.slice(0, 8)}${String(early ? 3 : pipe ? 14 : last - 2).padStart(2, '0')}`;
     const ago = (n: number) => new Date(Date.parse(`${today}T15:00:00Z`) - n * 86400000).toISOString();
     const on = (n: number) => ago(-n).slice(0, 10);
     const mrr = (sub: number, off: number, ot = 3000, otOff = 90): DealInput => ({
@@ -189,6 +191,13 @@ export default function DevScreens({ view, tab = 'home', open = {} }: { view: st
       set('k5', { createdAt: ago(70), updatedAt: ago(9), closeDate: on(20), closePushes: 1 });
       set('k6', { createdAt: ago(33), updatedAt: ago(4), closeDate: null });
       set('k7', { createdAt: ago(95), updatedAt: ago(30), closeDate: on(30), forecast: null, call: null });
+    }
+    if (early) {
+      // Open when the month began: calls cleared, each remembering what it was.
+      const set = (id: string, x: Partial<Quote>) => Object.assign(quotes.find((q) => q.id === id)!, x);
+      set('k1', { carried: true, forecast: null, call: null, lastCall: 'commit', createdAt: ago(20), updatedAt: ago(3) });
+      set('k2', { carried: true, forecast: null, call: null, lastCall: 'stretch', createdAt: ago(34), updatedAt: ago(3) });
+      set('k6', { carried: true, forecast: null, call: null, createdAt: ago(8), updatedAt: ago(3) });
     }
     // As the page reads them: a date past the month counts it next month.
     quotes.forEach((q, i) => (quotes[i] = withCloseDate(q, nextPeriodStart('month', cal.periodStart))));
