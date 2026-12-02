@@ -2401,7 +2401,19 @@ main.app { padding-bottom: 56px; }
 .mc-lab { margin-top: 8px; font: 650 13px/1.2 var(--ui); color: var(--ink); }
 .mc-sub { min-height: 17px; font: 500 12px/1.4 var(--ui); color: var(--ink-3); text-align: center; }
 .mc-sub em { display: block; font-style: normal; }
+.mc-earn { margin-top: 2px; font: 650 12.5px/1.3 var(--ui); color: var(--green); }
+.mc-earn em { font-style: normal; font-weight: 500; color: var(--ink-3); }
 .mc-year { font: 500 11px/1.3 var(--ui); color: var(--ink-3); }
+.mc-quarters { display: grid; grid-template-columns: repeat(var(--n), minmax(60px, 1fr)); margin-top: 10px; }
+.mc-wrap.is-wide .mc-quarters { min-width: calc(var(--n) * 68px); }
+.mcq { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; margin: 0 6px; padding: 8px 4px 0; border-top: 1.5px solid var(--ink-3); text-align: center; font-variant-numeric: tabular-nums; }
+.mcq::before, .mcq::after { content: ""; position: absolute; top: -7px; width: 1.5px; height: 7px; background: var(--ink-3); }
+.mcq::before { left: -1px; }
+.mcq::after { right: -1px; }
+.mcq-name { font: 650 13px/1.2 var(--ui); color: var(--ink); }
+.mcq-pct { font: 500 12px/1.3 var(--ui); color: var(--ink-2); }
+.mcq-note { font: 500 12px/1.3 var(--ui); color: var(--ink-3); }
+.mcq.is-now .mcq-name::after { content: " so far"; font-weight: 500; color: var(--ink-3); }
 .mc-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font: 500 12px/1.3 var(--ui); color: var(--ink-3); }
 .mc-key { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 2px; background: var(--ink); }
 .mc-key.is-goal { width: 16px; height: 0; border-radius: 0; background: none; border-top: 1.5px dashed var(--ink); vertical-align: 3px; }
@@ -2422,6 +2434,8 @@ main.app { padding-bottom: 56px; }
 .cw-nums dd.is-red { color: var(--red); }
 .cw-nums .is-lead dd { font-size: 26px; }
 .cw-nums p { margin-top: 2px; font: 500 12px/1.35 var(--ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cw-gap { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--sun-wash); box-shadow: inset 0 0 0 1px #EBCB6B; font: 500 13.5px/1.45 var(--ui); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.cw-gap b { font-weight: 650; color: var(--ink); }
 .cw-sub { margin-top: 24px; font: 650 14px/1.3 var(--ui); color: var(--ink); }
 .cw-empty { margin-top: 18px; font: 500 14px/1.5 var(--ui); color: var(--ink-3); }
 .cw-list { margin: 8px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }

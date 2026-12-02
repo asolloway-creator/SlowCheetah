@@ -1,11 +1,17 @@
 import {
   currentOpening,
+  kickerTierAt,
+  periodSummary,
   periodToDateFrom,
+  quarterlyKickerSummary,
+  quarterToDateFrom,
   withPeriodOpening,
+  withQuarterOpening,
   type CompPlan,
   type Opening,
   type Period,
 } from '@/lib/calc';
+import { tierName } from '@/components/opening';
 import { periodTotals, rateLift, type Line, type PeriodTotals } from '@/components/discounts';
 import type { DealRow } from '@/lib/queries';
 import { dayInZone, nextPeriodStart } from '@/lib/rollover';
@@ -108,6 +114,10 @@ export type PeriodBar = {
   avgOff: number;
   /** How much more the period pays each deal than it was saved at (a retro accelerator, reached). */
   lift: number;
+  /** Credit short of the accelerator the period hadn't reached (a retro accelerator only); null when it was reached or there isn't one. */
+  accelGap: number | null;
+  /** What reaching it would add on the period, as booked: the bump on every deal. 0 when accelGap is null. */
+  crossingWorth: number;
   count: number;
   /** The period still running. */
   current: boolean;
@@ -151,6 +161,8 @@ export function buildPeriods(
     const ptd = withPeriodOpening(p, periodToDateFrom(rows), saved, key);
     const lift = rateLift(p, ptd);
     const totals = periodTotals(p, rows, lift);
+    const sum = periodSummary(p, ptd);
+    const open = p.accelerator_style === 'retro_bump' && !sum.accelerated && sum.next !== null;
     const credit = rows.reduce((n, d) => n + d.quota_credit, 0) + before;
     const [y, m] = start.split('-').map(Number);
     out.push({
@@ -171,6 +183,8 @@ export function buildPeriods(
       lines: totals.lines,
       avgOff: avgOff(totals.lines),
       lift,
+      accelGap: open && sum.next ? Math.max(0, sum.next.threshold - ptd.creditBooked) : null,
+      crossingWorth: open ? sum.acceleratorValue : 0,
       count: rows.length,
       current: key === nowKey,
       plan: p,
@@ -192,3 +206,62 @@ const avgOff = (lines: PeriodTotals['lines']): number => {
 
 /** The lines a period's discounts can fall on, in the order they're drawn. */
 export const LINE_ORDER: Line[] = ['software', 'services', 'hardware'];
+
+export type QuarterBar = {
+  key: string;
+  /** "Q4". */
+  label: string;
+  /** Where its periods start in the list, and how many of them are shown. */
+  from: number;
+  span: number;
+  /** New ARR in it (what a Quarterly Bonus counts), against the bonus's own target. */
+  arr: number;
+  attainment: number;
+  /** The bonus tier reached, and what it pays. */
+  tier: string | null;
+  bump: number;
+  /** The next tier up: its attainment (percent) and the new ARR still needed. */
+  next: { pct: number; toGo: number } | null;
+  current: boolean;
+  /** Fewer months in it than the quarter has had: the rest were before IOI, so the total is only part of it. */
+  partial: boolean;
+};
+
+/**
+ * The calendar quarters the periods fall in, for a monthly plan with a
+ * Quarterly Bonus: each quarter's new ARR against the bonus's target and the
+ * tier it reached, so months read as the quarter they add up to. Nothing for
+ * a plan without a bonus, or one whose period is already a quarter.
+ */
+export function buildQuarters(plan: CompPlan, periods: PeriodBar[], saved: Opening | null): QuarterBar[] {
+  const kicker = plan.quarterly_kicker;
+  if (!kicker || plan.period !== 'month' || !(kicker.target > 0)) return [];
+  const tiers = [...kicker.tiers].sort((a, b) => a.attainmentPct - b.attainmentPct);
+  const out: QuarterBar[] = [];
+  periods.forEach((p, i) => {
+    const key = periodKeyOfDay('quarter', p.start);
+    const last = out[out.length - 1];
+    if (last && last.key === key) {
+      last.span += 1;
+      last.current = last.current || p.current;
+      return;
+    }
+    out.push({ key, label: `Q${key.split('-Q')[1]}`, from: i, span: 1, arr: 0, attainment: 0, tier: null, bump: 0, next: null, current: p.current, partial: false });
+  });
+  for (const q of out) {
+    const rows = periods.slice(q.from, q.from + q.span).flatMap((p) => p.rows);
+    const qtd = withQuarterOpening(plan, quarterToDateFrom(rows), saved, q.key);
+    const s = quarterlyKickerSummary(plan, qtd);
+    if (!s) continue;
+    // A finished quarter has three months; the current one has had as many as have started.
+    const lastStart = periods[q.from + q.span - 1].start;
+    const had = q.current ? ((Number(lastStart.slice(5, 7)) - 1) % 3) + 1 : 3;
+    q.partial = q.span < had;
+    q.arr = qtd.saasArrBooked;
+    q.attainment = s.attainmentPct / 100;
+    q.tier = s.tier ? tierName(tiers.indexOf(kickerTierAt(kicker, qtd.saasArrBooked) ?? s.tier) + 1) : null;
+    q.bump = s.tier ? s.bumpValue : 0;
+    q.next = s.nextTier ? { pct: s.nextTier.attainmentPct, toGo: s.toNextTierArr } : null;
+  }
+  return out;
+}

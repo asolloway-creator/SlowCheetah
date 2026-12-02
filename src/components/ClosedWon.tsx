@@ -4,7 +4,7 @@ import { useState, type CSSProperties } from 'react';
 import { sellsEquipment, type CompPlan, type DealAccount, type Opening } from '@/lib/calc';
 import type { DealRow } from '@/lib/queries';
 import { fmtCredit, fmtDate, fmtMoney } from '@/lib/format';
-import { buildPeriods, type GoalRow, type PeriodBar } from '@/lib/history';
+import { buildPeriods, buildQuarters, type GoalRow, type PeriodBar } from '@/lib/history';
 import { dayInZone } from '@/lib/rollover';
 import { offByLine, periodTotals, LINES, lostNow, earnedNow, type Line, type Targets } from '@/components/discounts';
 import AddBooked, { type BookedInput } from '@/components/AddBooked';
@@ -68,6 +68,7 @@ export default function ClosedWon({
   const bar = periods[at];
   const prev = at > 0 ? periods[at - 1] : null;
   const noun = plan.period === 'quarter' ? 'quarter' : 'month';
+  const quarters = buildQuarters(plan, periods, saved);
 
   return (
     <section className="cw" aria-labelledby="cw-h">
@@ -87,7 +88,7 @@ export default function ClosedWon({
       {onAddBooked && <AddBooked plan={plan} accounts={accounts} calendar={calendar} onAdd={onAddBooked} />}
       <div className="cw-body" style={{ '--n': String(periods.length) } as CSSProperties}>
         <div className="cw-chart">
-          <MonthsChart plan={plan} periods={periods} selected={key} onSelect={setPicked} lens={lens} />
+          <MonthsChart plan={plan} periods={periods} selected={key} onSelect={setPicked} lens={lens} quarters={quarters} />
         </div>
         <div className="cw-detail">
           <Stats plan={plan} bar={bar} lens={lens} />
@@ -143,6 +144,12 @@ function Stats({ plan, bar, lens }: { plan: CompPlan; bar: PeriodBar; lens: Lens
           <p>{bar.avgOff > 0 ? `${bar.avgOff.toFixed(0)}% average discount` : 'Full price'}</p>
         </div>
       </dl>
+      )}
+      {lens === 'attainment' && !empty && bar.accelGap !== null && bar.crossingWorth >= 1 && (
+        <p className="cw-gap">
+          <b>{bar.current ? `${fmtCredit(plan, bar.accelGap)} from your accelerator.` : `You finished ${fmtCredit(plan, bar.accelGap)} short of your accelerator.`}</b>{' '}
+          {bar.current ? 'Crossing it would add' : 'Crossing it would have added'} about <b>{fmtMoney(bar.crossingWorth)}</b> on {bar.current ? 'what you’ve booked so far' : bar.name}.
+        </p>
       )}
     </div>
   );

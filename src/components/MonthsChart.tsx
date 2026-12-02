@@ -2,8 +2,8 @@
 
 import type { CSSProperties } from 'react';
 import type { CompPlan } from '@/lib/calc';
-import { fmt, fmtCredit, fmtMoney, toRev } from '@/lib/format';
-import { LINE_ORDER, type PeriodBar } from '@/lib/history';
+import { fmt, fmtCredit, fmtMoney, fmtRev, revWord, toRev } from '@/lib/format';
+import { LINE_ORDER, type PeriodBar, type QuarterBar } from '@/lib/history';
 import type { Line } from '@/components/discounts';
 
 export type Lens = 'attainment' | 'discounts';
@@ -29,12 +29,15 @@ export default function MonthsChart({
   selected,
   onSelect,
   lens,
+  quarters = [],
 }: {
   plan: CompPlan;
   periods: PeriodBar[];
   selected: string;
   onSelect: (key: string) => void;
   lens: Lens;
+  /** The quarters the months add up to, bracketed under them (with a Quarterly Bonus). */
+  quarters?: QuarterBar[];
 }) {
   const attain = lens === 'attainment';
   // The tallest thing drawn, with room above for its label.
@@ -96,11 +99,38 @@ export default function MonthsChart({
                 {attain ? (empty ? '' : shortCredit(plan, p.credit)) : empty ? '' : `${p.avgOff.toFixed(0)}% off`}
                 {p.current && <em> so far</em>}
               </span>
+              {attain && !empty && (
+                <span className="mc-earn">
+                  {fmt(p.earned)}
+                  <em> earned</em>
+                </span>
+              )}
               {(first && multiYear) || (multiYear && i === 0) ? <span className="mc-year">{p.year}</span> : null}
             </button>
           );
         })}
       </div>
+      {attain && quarters.length > 0 && (
+        <div className="mc-quarters" style={vars({ '--n': String(periods.length) })}>
+          {quarters.map((q) => (
+            <div key={q.key} className={`mcq${q.current ? ' is-now' : ''}`} style={{ gridColumn: `${q.from + 1} / span ${q.span}` }}>
+              <span className="mcq-name">{q.label}{multiYear ? ` ${periods[q.from].year}` : ''}</span>
+              <span className="mcq-pct">{Math.round(q.attainment * 100)}% of the bonus target</span>
+              <span className="mcq-note">
+                {q.partial
+                  ? 'Only what’s in IOI counts here'
+                  : q.tier
+                    ? `${q.tier}: ${fmtMoney(q.bump)}`
+                    : q.next
+                      ? q.current
+                        ? `${fmtRev(plan, q.next.toGo)} more new ${revWord(plan)} for the bonus`
+                        : `Fell ${fmtRev(plan, q.next.toGo)} short of the bonus`
+                      : ''}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="mc-legend">
         {attain ? (
           <>

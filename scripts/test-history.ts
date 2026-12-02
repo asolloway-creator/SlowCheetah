@@ -3,7 +3,7 @@
 // Run: npx tsx scripts/test-history.ts
 import { DEMO_PLAN, type CompPlan, type Opening } from '@/lib/calc';
 import type { DealRow } from '@/lib/queries';
-import { buildPeriods, goalFor, periodKeyOfDay, periodStartOfKey, planAtGoal, type GoalRow } from '@/lib/history';
+import { buildPeriods, buildQuarters, goalFor, periodKeyOfDay, periodStartOfKey, planAtGoal, type GoalRow } from '@/lib/history';
 
 let pass = 0;
 let fail = 0;
@@ -65,6 +65,43 @@ const opening: Opening = { periodKey: '2026-12', credit: 7000, quarterKey: '2026
 const ps3 = buildPeriods(plan, deals, goals, opening, NY, today);
 check('a saved starting point counts toward its period', ps3[2].credit === 7000 && ps3[2].before === 7000);
 check('and not toward any other', ps3[1].before === 0);
+
+// What the gap cost: a retro accelerator not reached, and what reaching it would have paid.
+check('a month short of the accelerator says by how much', ps[0].accelGap === 60000 - 49522, String(ps[0].accelGap));
+check('and what crossing would have added on the whole month', near(ps[0].crossingWorth, 49522 * 0.08 * 0.25), String(ps[0].crossingWorth));
+check('a month past the accelerator has no gap', (() => {
+  const big = buildPeriods(plan, [deal('x', '2026-12-02T16:00:00Z', 70000)], goals, null, NY, today).at(-1)!;
+  return big.accelGap === null && big.crossingWorth === 0;
+})());
+check('no accelerator, no gap', buildPeriods({ ...plan, accelerator_style: 'none' }, deals, goals, null, NY, today)[0].accelGap === null);
+check('a rate-switch plan has no gap worth quoting', buildPeriods({ ...plan, accelerator_style: 'rate_switch' }, deals, goals, null, NY, today)[0].accelGap === null);
+
+// The quarter the months add up to.
+const kicker: CompPlan = { ...plan, quarterly_kicker: { target: 180000, tiers: [{ attainmentPct: 105, kickerPct: 0, amount: 7500 }, { attainmentPct: 140, kickerPct: 0, amount: 15000 }] } };
+const kps = buildPeriods(kicker, deals, goals, null, NY, today);
+const qs0 = buildQuarters(kicker, kps, null);
+check('the three months are one quarter', qs0.length === 1 && qs0[0].label === 'Q4' && qs0[0].from === 0 && qs0[0].span === 3, JSON.stringify(qs0[0]));
+check('the quarter is its new ARR over the bonus target', qs0[0].arr === 104100 && near(qs0[0].attainment, 104100 / 180000), String(qs0[0].arr));
+check('below the first tier there is none, and the next one is named', qs0[0].tier === null && qs0[0].next?.pct === 105 && near(qs0[0].next.toGo, 189000 - 104100), JSON.stringify(qs0[0].next));
+const hit = buildQuarters(kicker, buildPeriods(kicker, [...deals, deal('big', '2026-12-02T16:00:00Z', 90000)], goals, null, NY, today), null)[0];
+check('past the first tier it says which and what it pays', hit.tier === 'Quarterly Bonus' && hit.bump === 7500 && hit.next?.pct === 140, JSON.stringify(hit));
+check('a quarter starting mid-list brackets only its own months', (() => {
+  const wide = buildPeriods(kicker, [deal('s', '2026-09-10T16:00:00Z', 20000), ...deals], goals, null, NY, today);
+  const q = buildQuarters(kicker, wide, null);
+  return q.length === 2 && q[0].label === 'Q3' && q[0].span === 1 && q[1].label === 'Q4' && q[1].from === 1 && q[1].span === 3;
+})());
+check('a quarter with only some of its months in IOI says so', (() => {
+  const wide = buildPeriods(kicker, [deal('s', '2026-09-10T16:00:00Z', 20000), ...deals], goals, null, NY, today);
+  const q = buildQuarters(kicker, wide, null);
+  return q[0].partial === true && q[1].partial === false;
+})());
+check('the current quarter is whole when every month that has started is in', buildQuarters(kicker, kps, null)[0].partial === false);
+check('a plan without a bonus has no quarters', buildQuarters({ ...plan, quarterly_kicker: null }, kps, null).length === 0);
+check('a quarterly plan has none either (its period is the quarter)', buildQuarters({ ...kicker, period: 'quarter' }, kps, null).length === 0);
+check('a saved quarter starting point counts', (() => {
+  const o: Opening = { periodKey: '2026-12', credit: 0, quarterKey: '2026-Q4', quarterArr: 10000 };
+  return buildQuarters(kicker, kps, o)[0].arr === 114100;
+})());
 
 check('a quarter plan makes quarters', periodKeyOfDay('quarter', '2026-11-20') === '2026-Q4' && periodStartOfKey('2026-Q4') === '2026-10-01');
 check('a month key starts on the 1st', periodStartOfKey('2026-11') === '2026-11-01');
