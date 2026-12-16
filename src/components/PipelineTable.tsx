@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Fragment, useState } from 'react';
-import { LOST_REASONS, periodLabel, type CompPlan, type DealInput, type Forecast, type LostReason, type Quote } from '@/lib/calc';
+import { periodLabel, type CompPlan, type DealInput, type Forecast, type LostReason, type Quote } from '@/lib/calc';
 import { FLAG_WORDS, FLAGS, type UnitHealth } from '@/lib/health';
 import type { OfferSuggestion } from '@/lib/offers';
 import { attainment, pctText, type LadderStep } from '@/lib/quota';
