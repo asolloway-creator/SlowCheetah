@@ -137,6 +137,7 @@ export default function PipelineView({
       carriedFrom: isCarried(u) ? prevName : null,
       was: was ? callLabel(plan.period, was) : null,
       step: stepOf.get(u.key),
+      order: stepOf.has(u.key) ? lad.steps.findIndex((s) => s.key === u.key) + 1 : null,
       suggestion: offerFor(u),
     };
   });

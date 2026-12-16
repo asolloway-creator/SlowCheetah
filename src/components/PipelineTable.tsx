@@ -36,6 +36,8 @@ export type PipelineRow = {
   was: string | null;
   /** Where it lands against quota, in the order of the calls. Absent when it's next period's. */
   step: LadderStep | undefined;
+  /** Where it closes in the stack: 1 is first. Null when it isn't stacked (next period). */
+  order: number | null;
   /** What a sign-by offer on it could be. */
   suggestion: OfferSuggestion | null;
 };
@@ -143,7 +145,7 @@ export default function PipelineTable({
           <span className="app-count">{rows.length}</span>
         </h2>
         <p className="co-sub">
-          Sorted by what needs a look first.<span className="pt-hint-wide"> Click a heading to sort.</span> Toward quota stacks them in closing order: Commit, then Stretch, soonest date first.
+          Sorted by what needs a look first.<span className="pt-hint-wide"> Click a heading to sort.</span> Numbers show closing order: Commit, then Stretch, soonest date first.
         </p>
         {/* On a phone the headings are gone, so sorting is a menu. */}
         <label className="pt-sort-phone">
@@ -224,6 +226,11 @@ export default function PipelineTable({
                       <div className="pt-cell">
                         {st ? (
                           <>
+                            {r.order !== null && (
+                              <span className="pt-ord" title={`Closes number ${r.order} in the stack`}>
+                                {r.order}
+                              </span>
+                            )}
                             <span className="pt-qv">+{pctText(st.share)}</span>
                             <span className="pt-qs">→ {pctText(st.after)}</span>
                             <QuotaBar
