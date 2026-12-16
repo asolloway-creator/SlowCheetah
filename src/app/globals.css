@@ -2496,3 +2496,7 @@ main.app { padding-bottom: 56px; }
 .lose-q { margin: 0 0 8px; font: 600 13px/1.3 var(--ui); color: var(--ink-2); }
 .lose-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .lose-acts .lose-q { margin: 0 4px 0 0; }
+.lose-other { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.lose-other .lose-q { margin: 0; flex-basis: 100%; }
+.lose-note { flex: 1 1 220px; min-width: 0; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--white); font: 500 13px/1 var(--ui); color: var(--ink); }
+.lose-note:focus-visible { outline: none; box-shadow: var(--ring); }

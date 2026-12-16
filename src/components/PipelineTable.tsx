@@ -9,6 +9,7 @@ import { attainment, pctText, type LadderStep } from '@/lib/quota';
 import { fmtCredit, fmtMoney } from '@/lib/format';
 import QuotaBar, { type BarTone } from '@/components/QuotaBar';
 import { OfferLine } from '@/components/SignByOffer';
+import LostReasons from '@/components/LostReasons';
 
 type Key = 'name' | 'size' | 'pay' | 'quota' | 'call' | 'closes' | 'age' | 'idle' | 'attention';
 
@@ -71,7 +72,7 @@ export default function PipelineTable({
   offerBusy: string | null;
   onCall: (h: UnitHealth, f: Forecast) => void;
   onCloseDate: (h: UnitHealth, date: string | null) => void;
-  onLose?: (h: UnitHealth, reason: LostReason | null) => void;
+  onLose?: (h: UnitHealth, reason: LostReason | null, note?: string | null) => void;
   onOffer: (q: Quote, deal: DealInput | null) => void;
   openHref: (quoteId: string) => string;
 }) {
@@ -295,20 +296,13 @@ export default function PipelineTable({
                   {losing === u.key && (
                     <tr className="pt-offer-row">
                       <td colSpan={cols}>
-                        <div className="lose-acts">
-                          <span className="lose-q">Lost. Why?</span>
-                          {LOST_REASONS.map((l) => (
-                            <button key={l.key} type="button" className="pipe-act" onClick={() => { setLosing(null); onLose?.(h, l.key); }}>
-                              {l.label}
-                            </button>
-                          ))}
-                          <button type="button" className="pipe-act is-quiet" onClick={() => { setLosing(null); onLose?.(h, null); }}>
-                            No reason
-                          </button>
-                          <button type="button" className="btn-text" onClick={() => setLosing(null)}>
-                            Cancel
-                          </button>
-                        </div>
+                        <LostReasons
+                          onCancel={() => setLosing(null)}
+                          onPick={(reason, note) => {
+                            setLosing(null);
+                            onLose?.(h, reason, note);
+                          }}
+                        />
                       </td>
                     </tr>
                   )}

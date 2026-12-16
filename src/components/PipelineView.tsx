@@ -56,7 +56,7 @@ export default function PipelineView({
   targets?: Targets;
   onForecast?: (ids: string[], forecast: Forecast | null) => Promise<{ error?: string }>;
   onCloseDate?: (ids: string[], date: string | null) => Promise<{ error?: string }>;
-  onLose?: (ids: string[], reason: LostReason | null) => Promise<{ error?: string }>;
+  onLose?: (ids: string[], reason: LostReason | null, note?: string | null) => Promise<{ error?: string }>;
   onMakeOffer?: (id: string, deal: DealInput, expires: string) => Promise<{ error?: string }>;
   onWithdrawOffer?: (id: string) => Promise<{ error?: string }>;
   /** Where a decision's name links: its quote on the deal desk. */
@@ -217,10 +217,10 @@ export default function PipelineView({
     setDates((c) => ({ ...c, ...Object.fromEntries(ids(h).map((id) => [id, date])) }));
     if (onCloseDate) void run(() => onCloseDate(ids(h), date));
   }
-  function lose(h: UnitHealth, reason: LostReason | null) {
+  function lose(h: UnitHealth, reason: LostReason | null, note?: string | null) {
     if (!onLose) return;
     setGone((g) => new Set([...g, ...ids(h)]));
-    void run(() => onLose(ids(h), reason));
+    void run(() => onLose(ids(h), reason, note));
   }
   async function offer(q: Quote, deal: DealInput | null) {
     const act = deal ? onMakeOffer && (() => onMakeOffer(q.id, deal, lastDay)) : onWithdrawOffer && (() => onWithdrawOffer(q.id));

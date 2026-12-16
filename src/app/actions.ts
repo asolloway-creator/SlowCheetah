@@ -763,14 +763,16 @@ export async function updateAccountAction(id: string, patch: { name?: string; on
  * later. Removing a quote (deleteQuoteAction) is for ones that were never
  * real and counts nowhere.
  */
-export async function loseQuotesAction(ids: string[], reason: LostReason | null): Promise<Result> {
+export async function loseQuotesAction(ids: string[], reason: LostReason | null, note?: string | null): Promise<Result> {
   const { supabase, user } = await currentUser();
   const clean = (Array.isArray(ids) ? ids : []).filter((id) => QUOTE_ID.test(String(id))).slice(0, 50);
   if (!user || !clean.length) return { error: 'Sign in to change quotes.' };
   const why = reason && LOST_REASONS.some((r) => r.key === reason) ? reason : null;
+  // What "Other" was, in the rep's words; kept only with that reason.
+  const said = why === 'other' && typeof note === 'string' ? note.trim().slice(0, 280) || null : null;
   const { error } = await supabase
     .from('quotes')
-    .update({ status: 'lost', closed_at: new Date().toISOString(), lost_reason: why, forecast: null, forecast_at: null })
+    .update({ status: 'lost', closed_at: new Date().toISOString(), lost_reason: why, lost_note: said, forecast: null, forecast_at: null })
     .in('id', clean)
     .eq('user_id', user.id);
   if (error) return { error: 'That didn’t go through. Try again in a moment.' };

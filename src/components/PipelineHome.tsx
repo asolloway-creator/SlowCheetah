@@ -124,7 +124,7 @@ export default function PipelineHome({
   /** The rep's call on open quotes. */
   onForecast?: (ids: string[], forecast: Forecast | null) => Promise<Result>;
   onUpdateAccount?: (id: string, patch: { name?: string; oneDecision?: boolean }) => Promise<Result>;
-  onLoseQuotes?: (ids: string[], reason: LostReason | null) => Promise<Result>;
+  onLoseQuotes?: (ids: string[], reason: LostReason | null, note?: string | null) => Promise<Result>;
   /** A sign-by offer on an open quote, and taking it back. */
   onMakeOffer?: (id: string, deal: DealInput, expires: string) => Promise<Result>;
   onWithdrawOffer?: (id: string) => Promise<Result>;
