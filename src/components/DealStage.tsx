@@ -154,6 +154,7 @@ export default function DealStage({
   onReopenQuotes,
   lostQuote = null,
   quoteHref,
+  addBookedHref,
   onUnbookDeal,
   initialQuoteId = null,
   initialEdit = null,
@@ -210,6 +211,8 @@ export default function DealStage({
   lostQuote?: LostQuote | null;
   /** Where a quote opens on the desk. */
   quoteHref?: (id: string) => string;
+  /** The Closed page with its add-booked form open: revenue booked without a quote. */
+  addBookedHref?: string;
   /** A booked deal back in the pipeline as an open quote. */
   onUnbookDeal?: (id: string) => Promise<{ error?: string; id?: string }>;
   /** The quote the page opens on (signed in: the most recent one). */
@@ -1326,6 +1329,15 @@ export default function DealStage({
                 </footer>
               )}
             </article>
+
+            {app && !editing && addBookedHref && (
+              <p className="ab-line">
+                <Link className="btn-text" href={addBookedHref}>
+                  Add booked {revWord(plan)}
+                </Link>
+                <span>An upsell or anything already booked, without a quote.</span>
+              </p>
+            )}
 
             {/* Empty, it would only repeat the standing above it; in the
                 workspace, "Lands the quarter at" and the strip cover it. */}

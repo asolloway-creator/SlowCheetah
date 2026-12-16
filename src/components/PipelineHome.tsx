@@ -88,7 +88,7 @@ export default function PipelineHome({
   email?: string;
   linkBase?: string;
   /** What the deal desk opens on: a quote, a booked deal to change, or a new deal (a stamp). */
-  open?: { quote?: string; deal?: string; fresh?: string; lens?: string };
+  open?: { quote?: string; deal?: string; fresh?: string; lens?: string; add?: string };
   /** The sidebar pinned open (the rep's choice, from a cookie). */
   navPinned?: boolean;
   plan: CompPlan;
@@ -230,6 +230,7 @@ export default function PipelineHome({
         initialQuoteId={open.quote ?? null}
         initialEdit={editRow}
         bookedHref={to('closed')}
+        addBookedHref={to('closed', 'add=1')}
         onReopenQuotes={onReopenQuotes}
         lostQuote={lostQuote}
         quoteHref={(id) => to('deals', `quote=${id}`)}
@@ -273,6 +274,7 @@ export default function PipelineHome({
           targets={targets}
           onTarget={onTarget}
           initialLens={open.lens === 'discounts' ? 'discounts' : 'attainment'}
+          initialAdd={open.add === '1'}
           onDelete={onDeleteDeal}
           onEdit={(d) => router.push(to('deals', `deal=${d.id}`))}
           onUnbook={(d) => onUnbookDeal(d.id)}

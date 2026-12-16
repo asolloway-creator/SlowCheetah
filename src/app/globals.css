@@ -2509,3 +2509,4 @@ main.app { padding-bottom: 56px; }
 .pv-undo { margin: 0 0 10px; font: 500 13.5px/1.4 var(--ui); color: var(--ink-2); }
 .ph-flag.is-checkback { color: var(--ink-2); }
 .ny-row .pipe-acts { flex: none; align-self: center; }
+.cw-add { height: 34px; padding: 0 14px; font-size: 13px; margin-left: auto; }

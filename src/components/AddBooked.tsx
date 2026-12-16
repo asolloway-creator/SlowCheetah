@@ -28,13 +28,21 @@ export default function AddBooked({
   accounts,
   calendar,
   onAdd,
+  open: openProp,
+  onOpenChange,
 }: {
   plan: CompPlan;
   accounts: DealAccount[];
   calendar: { today: string; periodStart: string; lastStart: string };
   onAdd: (i: BookedInput) => Promise<{ error?: string }>;
+  /** Opened from outside (a header button, a link from the deal desk). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openOwn, setOpenOwn] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openOwn;
+  const setOpen = (v: boolean) => (controlled ? onOpenChange?.(v) : setOpenOwn(v));
   const [name, setName] = useState('');
   const [arr, setArr] = useState(0);
   // Typed as ARR or MRR (the rep's own unit to start); kept as ARR.
@@ -85,6 +93,8 @@ export default function AddBooked({
   }
 
   if (!open) {
+    // Opened from a button elsewhere: nothing to show until then, bar the confirmation.
+    if (controlled) return added ? <p className="ab-line"><span className="is-green">Added.</span></p> : null;
     return (
       <p className="ab-line">
         <button type="button" className="btn-text" onClick={() => setOpen(true)}>

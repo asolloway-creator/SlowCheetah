@@ -78,7 +78,7 @@ export default async function Workspace({ view, search = {} }: { view: View; sea
       view={view}
       email={user.email ?? ''}
       navPinned={(await cookies()).get(NAV_COOKIE)?.value === '1'}
-      open={{ quote: one(search.quote), deal: one(search.deal), fresh: one(search.new), lens: one(search.lens) }}
+      open={{ quote: one(search.quote), deal: one(search.deal), fresh: one(search.new), lens: one(search.lens), add: one(search.add) }}
       plan={plan}
       ptd={ptd}
       qtd={qtd}

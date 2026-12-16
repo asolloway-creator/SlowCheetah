@@ -3,7 +3,7 @@
 import { useState, type CSSProperties } from 'react';
 import { sellsEquipment, type CompPlan, type DealAccount, type Opening } from '@/lib/calc';
 import type { DealRow } from '@/lib/queries';
-import { fmtCredit, fmtDate, fmtMoney } from '@/lib/format';
+import { fmtCredit, fmtDate, fmtMoney, revWord } from '@/lib/format';
 import { buildPeriods, buildQuarters, type GoalRow, type PeriodBar } from '@/lib/history';
 import { dayInZone } from '@/lib/rollover';
 import { offByLine, periodTotals, LINES, lostNow, earnedNow, type Line, type Targets } from '@/components/discounts';
@@ -35,6 +35,7 @@ export default function ClosedWon({
   targets = {},
   onTarget,
   initialLens = 'attainment',
+  initialAdd = false,
   onDelete,
   onEdit,
   onUnbook,
@@ -52,6 +53,8 @@ export default function ClosedWon({
   targets?: Targets;
   onTarget?: (line: Line, pct: number | null) => Promise<{ error?: string }>;
   initialLens?: Lens;
+  /** Open the add-booked form on arrival (the link from the deal desk). */
+  initialAdd?: boolean;
   onDelete: (id: string) => Promise<{ error?: string }>;
   onEdit?: (d: DealRow) => void;
   onUnbook?: (d: DealRow) => Promise<{ error?: string }>;
@@ -63,6 +66,7 @@ export default function ClosedWon({
   const fallback = [...periods].reverse().find((p) => p.count > 0 || p.before > 0) ?? now;
   const [picked, setPicked] = useState<string | null>(null);
   const [lens, setLens] = useState<Lens>(initialLens);
+  const [adding, setAdding] = useState(initialAdd);
   const key = picked && periods.some((p) => p.key === picked) ? picked : now.count > 0 || now.before > 0 ? now.key : fallback.key;
   const at = periods.findIndex((p) => p.key === key);
   const bar = periods[at];
@@ -76,6 +80,11 @@ export default function ClosedWon({
         <h2 id="cw-h" className="cd-h">
           {lens === 'attainment' ? `Booked against your goal, by ${noun}` : `What your discounts left on the table, by ${noun}`}
         </h2>
+        {onAddBooked && (
+          <button type="button" className="btn btn-secondary cw-add" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
+            Add booked {revWord(plan)}
+          </button>
+        )}
         <span className="seg" role="group" aria-label="Read the months as">
           <button type="button" aria-pressed={lens === 'attainment'} onClick={() => setLens('attainment')}>
             Attainment
@@ -85,7 +94,7 @@ export default function ClosedWon({
           </button>
         </span>
       </header>
-      {onAddBooked && <AddBooked plan={plan} accounts={accounts} calendar={calendar} onAdd={onAddBooked} />}
+      {onAddBooked && <AddBooked plan={plan} accounts={accounts} calendar={calendar} onAdd={onAddBooked} open={adding} onOpenChange={setAdding} />}
       <div className="cw-body" style={{ '--n': String(periods.length) } as CSSProperties}>
         <div className="cw-chart">
           <MonthsChart plan={plan} periods={periods} selected={key} onSelect={setPicked} lens={lens} quarters={quarters} />
