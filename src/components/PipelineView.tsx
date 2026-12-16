@@ -3,17 +3,16 @@
 import { useState } from 'react';
 import { calc, periodLabel, type CompPlan, type DealAccount, type DealInput, type Forecast, type LostReason, type PeriodToDate, type QuarterToDate, type Quote } from '@/lib/calc';
 import { closeLine, closeUnits, closeWith, mustClose, withCloseDate, type CloseUnit } from '@/lib/closeout';
-import { fmtCredit, fmtMoney } from '@/lib/format';
-import { unitHealth, type UnitHealth } from '@/lib/health';
+import { fmtCredit } from '@/lib/format';
+import { unitHealth, winRate, type UnitHealth } from '@/lib/health';
 import { suggestOffer, type OfferSuggestion } from '@/lib/offers';
 import { attainment, barDomain, ladder, stepMarks } from '@/lib/quota';
 import { daysBetween, nextPeriodStart, previousPeriod } from '@/lib/rollover';
 import type { Targets } from '@/components/discounts';
-import HealthLine from '@/components/HealthLine';
 import PipelineTable, { type PipelineRow } from '@/components/PipelineTable';
-import ScenarioStrip, { type Scenario } from '@/components/ScenarioStrip';
+import ForecastCard, { type Scenario } from '@/components/Forecast';
+import { costOfLosing, kickerLine, moves as forecastMoves, pipeNeed } from '@/lib/forecast';
 
-const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`);
 
 const callLabel = (period: CompPlan['period'], f: Forecast) => (f === 'commit' ? 'Commit' : f === 'stretch' ? 'Stretch' : `Next ${period}`);
 
@@ -108,7 +107,6 @@ export default function PipelineView({
   const uncalled = units.filter((u) => u.forecast === null).length;
   const toGo = Math.max(0, plan.quota - ptd.creditBooked);
   const perWeek = left > 0 ? toGo / (left / 7) : toGo;
-  const inReach = allL.credit - ptd.creditBooked;
 
   // Each decision against quota, in the order of the calls.
   const lad = ladder(plan, ptd.creditBooked, health.map((h) => ({ key: h.unit.key, forecast: h.unit.forecast, closeDate: h.unit.closeDate, credit: h.credit })));
@@ -150,51 +148,25 @@ export default function PipelineView({
     { key: 'all', label: 'Everything', note: `All but next ${plan.period}, called or not`, at: attainment(plan, allL.credit), commission: allL.commission, credit: allL.credit },
   ];
 
-  const read = early ? (
-    <>
-      {toGo > 0 ? (
-        <>
-          To reach quota you need <b>{fmtCredit(plan, toGo)}</b> this {plan.period}: about {fmtCredit(plan, Math.round(perWeek))} a week.{' '}
-          {inReach > 0
-            ? allL.hits
-              ? `Everything you carry would get you there, ${fmtCredit(plan, allL.credit - plan.quota)} over.`
-              : `Everything you carry adds ${fmtCredit(plan, inReach)} to it.`
-            : 'You’re not carrying anything yet, so it all starts from new deals.'}
-        </>
-      ) : (
-        <>Quota is already reached this {plan.period}.</>
-      )}
-      {uncalled > 0 && carriedCount > 0 && (
-        <span className="co-hint">
-          {' '}
-          Calls reset each {plan.period}: call each one for {name} and the totals fill in. Until then {uncalled === 1 ? 'it counts' : 'they count'} only in Everything.
-        </span>
-      )}
-    </>
-  ) : (
-    <>
-      {allL.hits ? (
-        mc.must.length ? (
-          <>
-            To reach quota you can&rsquo;t lose <b>{list(mc.must.map((u) => u.label || 'an unnamed quote'))}</b>. Everything else is cushion: {fmtCredit(plan, mc.cushion)} over if it all closes.
-          </>
-        ) : (
-          <>No single decision makes or breaks quota. If everything closes you finish {fmtCredit(plan, mc.cushion)} over.</>
-        )
-      ) : (
-        <>
-          Even if everything closes, you finish <b>{fmtCredit(plan, allL.gap)} short</b> of quota.
-          {allL.crossingWorth !== null && allL.crossingWorth >= 1 && <> Reaching it would add about {fmtMoney(allL.crossingWorth)} on the month.</>}
-        </>
-      )}
-      {uncalled > 0 && (
-        <span className="co-hint">
-          {' '}
-          {uncalled === 1 ? 'One decision has' : `${uncalled} decisions have`} no call yet, so {uncalled === 1 ? 'it counts' : 'they count'} only in Everything.
-        </span>
-      )}
-    </>
-  );
+  const openNow = health.filter((h) => h.unit.forecast !== 'next').reduce((n, h) => n + h.credit, 0);
+  const forecastNotes = forecastMoves({
+    plan,
+    name,
+    early,
+    toGo,
+    perWeek,
+    carriedCount,
+    commit: commitL,
+    stretch: stretchL,
+    all: allL,
+    must: mc.must,
+    cushion: mc.cushion,
+    loseCost: costOfLosing(plan, ptd, qtd, allL, mc.must),
+    health,
+    uncalled,
+  });
+  const need = pipeNeed(openNow, toGo, winRate(deals, lost, calendar.today));
+  const kicker = kickerLine(plan, qtd, health, calendar.today);
 
   async function run(go: () => Promise<{ error?: string }>) {
     setError(null);
@@ -261,8 +233,7 @@ export default function PipelineView({
             {!early && (ptd.creditBooked < plan.quota ? ` · ${fmtCredit(plan, plan.quota - ptd.creditBooked)} to go` : ' · quota reached')}
           </p>
         </header>
-        <ScenarioStrip plan={plan} ladder={lad} scenarios={scenarios} all={allL} read={read} />
-        <HealthLine plan={plan} ptd={ptd} qtd={qtd} units={health} deals={deals} lost={lost} calendar={calendar} />
+        <ForecastCard plan={plan} name={name} ladder={lad} scenarios={scenarios} moves={forecastNotes} need={need} kicker={kicker} />
       </section>
       {undo && (
         <p className="pv-undo" role="status">

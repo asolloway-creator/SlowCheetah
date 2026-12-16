@@ -111,7 +111,7 @@ const LINE_CALLS: Record<LineKey, (f: Forecast | null) => boolean> = {
 };
 
 /** The quotes in a set of units, oldest first, like the rail's total. */
-function dealsOf(units: CloseUnit[]): DealInput[] {
+export function dealsOf(units: CloseUnit[]): DealInput[] {
   return units
     .flatMap((u) => u.quotes)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
