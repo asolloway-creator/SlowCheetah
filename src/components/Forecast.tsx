@@ -1,7 +1,7 @@
 import type { CompPlan } from '@/lib/calc';
 import { LOST_REASONS } from '@/lib/calc';
 import { fmtCredit } from '@/lib/format';
-import { usd, type Move, type Need } from '@/lib/forecast';
+import { usd, type KickerLine, type Move, type Need } from '@/lib/forecast';
 import { barDomain, pctText, stepMarks, type Ladder } from '@/lib/quota';
 import QuotaBar from '@/components/QuotaBar';
 
@@ -25,33 +25,26 @@ function stepLine(i: number, s: Scenario, prev: Scenario): string {
   return i === 1 ? 'Nothing called Commit yet' : i === 2 ? 'Nothing called Stretch yet' : 'Nothing else open';
 }
 
-/** One sentence in commission: earned, what the calls pay, what everything pays. */
+/** In commission: earned, what the calls pay, what everything pays. */
 function Headline({ name, sc }: { name: string; sc: [Scenario, Scenario, Scenario, Scenario] }) {
   const [booked, commit, , all] = sc;
   const upside = all.commission - booked.commission >= 0.5;
   if (booked.at >= 1) {
     return (
       <>
-        Quota reached. You’ve earned <b>{usd(booked.commission)}</b> in {name}
-        {upside ? <>, and what’s open takes it to <b>{usd(all.commission)}</b></> : null}.
+        Quota reached. Earned <b>{usd(booked.commission)}</b> in {name}
+        {upside ? <>, <b>{usd(all.commission)}</b> with what’s open</> : null}.
       </>
     );
   }
   const commitAdds = commit.commission - booked.commission >= 0.5;
   return (
     <>
-      You’ve earned <b>{usd(booked.commission)}</b> so far.{' '}
-      {commitAdds ? (
-        <>
-          Close what you’ve called Commit and {name} pays <b>{usd(commit.commission)}</b>.
-        </>
-      ) : (
-        <>Nothing is called Commit yet.</>
-      )}
+      Earned <b>{usd(booked.commission)}</b>. {commitAdds ? <>Commit pays <b>{usd(commit.commission)}</b>.</> : <>Nothing called Commit yet.</>}
       {all.commission - Math.max(booked.commission, commit.commission) >= 0.5 && (
         <>
           {' '}
-          Everything open takes it to <b>{usd(all.commission)}</b>.
+          Everything open pays <b>{usd(all.commission)}</b>.
         </>
       )}
     </>
@@ -80,7 +73,7 @@ export default function ForecastCard({
   scenarios: [Scenario, Scenario, Scenario, Scenario];
   moves: Move[];
   need: Need;
-  kicker: { tone: 'green' | 'plain' | 'muted'; text: string } | null;
+  kicker: KickerLine | null;
 }) {
   const marks = stepMarks(plan);
   const domain = barDomain(ladder.withOpen, marks);
@@ -139,7 +132,12 @@ export default function ForecastCard({
           <p className="fc-need">
             <NeedText plan={plan} name={name} need={need} />
           </p>
-          {kicker && <p className={`fc-kick is-${kicker.tone}`}>{kicker.text}</p>}
+          {kicker && (
+            <p className={`fc-kick is-${kicker.tone}`}>
+              <span>{kicker.label}</span>
+              <b>{kicker.figures}</b>
+            </p>
+          )}
         </section>
       </div>
     </div>
@@ -149,30 +147,28 @@ export default function ForecastCard({
 function NeedText({ plan, name, need }: { plan: CompPlan; name: string; need: Need }) {
   switch (need.kind) {
     case 'reached':
-      return <>Quota is reached for {name}. Whatever is open from here is upside.</>;
+      return <>Quota reached. What’s open is upside.</>;
     case 'empty':
       return (
         <>
-          Nothing is open for {name}. You need <b>{fmtCredit(plan, need.toGo)}</b> from new deals.
+          Nothing open. <b>{fmtCredit(plan, need.toGo)}</b> needed from new deals.
         </>
       );
     case 'short':
       return (
         <>
-          <b>{fmtCredit(plan, need.open)}</b> is open and you need <b>{fmtCredit(plan, need.toGo)}</b>. Even if all of it closes you’re short, so {name} needs new pipeline.
+          <b>{fmtCredit(plan, need.open)}</b> open, <b>{fmtCredit(plan, need.toGo)}</b> needed. Even all of it falls short, so {name} needs new pipeline.
         </>
       );
     case 'share': {
       const reason = need.topReason ? LOST_REASONS.find((r) => r.key === need.topReason)?.label.toLowerCase() : null;
       return (
         <>
-          About <b>{need.pct}%</b> of what’s open has to close to reach quota: {fmtCredit(plan, need.toGo)} of {fmtCredit(plan, need.open)}.{' '}
-          {need.rate === null ? (
-            <>Your win rate shows here once three deals are decided.</>
-          ) : (
+          <b>{need.pct}%</b> of what’s open has to close to hit quota.
+          {need.rate !== null && (
             <>
-              You’ve won <b>{need.rate}%</b> of the deals you decided in the last 90 days{reason ? `, losing mostly on ${reason}` : ''}.{' '}
-              {need.pct > need.rate ? 'That’s above your record, so more pipeline would help.' : 'That’s within your record.'}
+              {' '}
+              You’ve won <b>{need.rate}%</b> of decided deals in 90 days{reason ? `, losing mostly on ${reason}` : ''}. {need.pct > need.rate ? 'Add pipeline.' : 'Within your record.'}
             </>
           )}
         </>

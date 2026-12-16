@@ -143,7 +143,7 @@ export default function PipelineTable({
           <span className="app-count">{rows.length}</span>
         </h2>
         <p className="co-sub">
-          Sorted by what needs a look first.<span className="pt-hint-wide"> Click a heading to sort.</span> Calls and dates save as you set them.
+          Sorted by what needs a look first.<span className="pt-hint-wide"> Click a heading to sort.</span> Toward quota stacks them in closing order: Commit, then Stretch, soonest date first.
         </p>
         {/* On a phone the headings are gone, so sorting is a menu. */}
         <label className="pt-sort-phone">
@@ -225,7 +225,7 @@ export default function PipelineTable({
                         {st ? (
                           <>
                             <span className="pt-qv">+{pctText(st.share)}</span>
-                            <span className="pt-qs">to {pctText(st.after)}</span>
+                            <span className="pt-qs">{pctText(st.after)} after it</span>
                             <QuotaBar
                               size="sm"
                               domain={domain}

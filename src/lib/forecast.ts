@@ -1,6 +1,6 @@
 import { quarterlyKickerSummary, type CompPlan, type PeriodToDate, type QuarterToDate } from '@/lib/calc';
 import { closeWith, dealsOf, type CloseLine, type CloseUnit } from '@/lib/closeout';
-import { fmt, fmtCredit, fmtRev, revWord } from '@/lib/format';
+import { fmt, fmtCredit, fmtRev } from '@/lib/format';
 import { coverage, type UnitHealth, type WinRate } from '@/lib/health';
 
 /**
@@ -40,7 +40,7 @@ export function moves(c: {
   health: UnitHealth[];
   uncalled: number;
 }): Move[] {
-  const { plan, name } = c;
+  const { plan } = c;
   const out: Move[] = [];
 
   // The direction: what the period needs, or what it can't do without.
@@ -51,15 +51,15 @@ export function moves(c: {
             key: 'direction',
             tone: 'plain',
             lead: fmtCredit(plan, c.toGo),
-            text: `to reach quota this ${plan.period}, about ${fmtCredit(plan, Math.round(c.perWeek))} a week. ${
+            text: `to quota, about ${fmtCredit(plan, Math.round(c.perWeek))} a week. ${
               c.all.credit > plan.quota - c.toGo
                 ? c.all.hits
-                  ? `Everything you carry would get you there, ${fmtCredit(plan, c.all.credit - plan.quota)} over.`
-                  : `Everything you carry adds ${fmtCredit(plan, c.all.credit - (plan.quota - c.toGo))} to it.`
-                : 'You’re not carrying anything yet, so it all starts from new deals.'
+                  ? `What you carry gets you there, ${fmtCredit(plan, c.all.credit - plan.quota)} over.`
+                  : `What you carry adds ${fmtCredit(plan, c.all.credit - (plan.quota - c.toGo))}.`
+                : 'Nothing carried over, so it starts from new deals.'
             }`,
           }
-        : { key: 'direction', tone: 'green', lead: 'Quota reached', text: `this ${plan.period}. What you close from here is upside.` },
+        : { key: 'direction', tone: 'green', lead: 'Quota reached', text: 'What you close from here is upside.' },
     );
   } else if (c.all.hits) {
     const names = c.must.map((u) => u.label || 'an unnamed quote');
@@ -69,16 +69,16 @@ export function moves(c: {
             key: 'direction',
             tone: 'plain',
             lead: list(names),
-            text: `${c.must.length === 1 ? 'carries' : 'carry'} quota. Lose ${c.must.length === 1 ? 'it' : 'one'} and ${name} ${c.loseCost >= 1 ? `pays at least ${usd(c.loseCost)} less and ` : ''}misses quota. Everything else is cushion: ${fmtCredit(plan, c.cushion)} over if it all closes.`,
+            text: `${c.must.length === 1 ? 'carries' : 'carry'} quota. Lose ${c.must.length === 1 ? 'it' : 'one'}${c.loseCost >= 1 ? `: ${usd(c.loseCost)} less` : ''} and you miss quota.`,
           }
-        : { key: 'direction', tone: 'green', lead: 'No single deal makes or breaks quota', text: `If everything closes you finish ${fmtCredit(plan, c.cushion)} over.` },
+        : { key: 'direction', tone: 'green', lead: 'No deal makes or breaks quota', text: `${fmtCredit(plan, c.cushion)} of cushion.` },
     );
   } else {
     out.push({
       key: 'direction',
       tone: 'red',
       lead: `${fmtCredit(plan, c.all.gap)} short`,
-      text: `of quota even if everything closes.${c.all.crossingWorth !== null && c.all.crossingWorth >= 1 ? ` Reaching it would add about ${usd(c.all.crossingWorth)} to ${name}.` : ''}`,
+      text: `of quota even if everything closes.${c.all.crossingWorth !== null && c.all.crossingWorth >= 1 ? ` Reaching it adds ${usd(c.all.crossingWorth)}.` : ''}`,
     });
   }
 
@@ -88,7 +88,7 @@ export function moves(c: {
       key: 'crossing',
       tone: 'green',
       lead: usd(c.stretch.crossingWorth),
-      text: `more for ${name} if you get past quota. With Stretch you’re ${fmtCredit(plan, c.stretch.gap)} short of it.`,
+      text: `more past quota. Stretch is ${fmtCredit(plan, c.stretch.gap)} short of it.`,
     });
   }
 
@@ -98,7 +98,7 @@ export function moves(c: {
       key: 'cold',
       tone: 'red',
       lead: usd(cold.reduce((n, h) => n + h.pay, 0)),
-      text: `of commission sits on ${cold.length === 1 ? '1 deal' : `${cold.length} of ${c.health.length} deals`} going cold. They’re flagged below.`,
+      text: `commission on ${cold.length === 1 ? '1 deal' : `${cold.length} of ${c.health.length} deals`} going cold.`,
     });
   }
 
@@ -107,7 +107,7 @@ export function moves(c: {
       key: 'discounts',
       tone: 'red',
       lead: usd(c.all.lost),
-      text: `of commission goes to discounts if everything open closes${c.all.givenAway >= 1 ? `. Prospects save ${usd(c.all.givenAway)} the first year` : ''}.`,
+      text: `commission lost to discounts if it all closes${c.all.givenAway >= 1 ? `. Prospects save ${usd(c.all.givenAway)}` : ''}.`,
     });
   }
 
@@ -116,7 +116,7 @@ export function moves(c: {
       key: 'uncalled',
       tone: 'muted',
       lead: c.uncalled === 1 ? '1 deal' : `${c.uncalled} deals`,
-      text: `with no call yet count only in Everything. Call ${c.uncalled === 1 ? 'it' : 'them'} Commit, Stretch or Next and the numbers above sharpen.`,
+      text: `with no call count only in Everything.`,
     });
   }
   return out;
@@ -140,18 +140,18 @@ export function pipeNeed(open: number, toGo: number, wins: WinRate): Need {
  * The Quarterly Bonus, said only as far as it matters: locked in, within
  * reach of the next tier on what's open, or a quiet line when it isn't.
  */
-export function kickerLine(plan: CompPlan, qtd: QuarterToDate | null, units: UnitHealth[], today: string): { tone: 'green' | 'plain' | 'muted'; text: string } | null {
+export type KickerLine = { tone: 'green' | 'plain' | 'muted'; label: string; figures: string };
+
+export function kickerLine(plan: CompPlan, qtd: QuarterToDate | null, units: UnitHealth[], today: string): KickerLine | null {
   if (!plan.quarterly_kicker || !qtd) return null;
   const k = quarterlyKickerSummary(plan, qtd);
   if (!k) return null;
-  if (!k.nextTier) return { tone: 'green', text: k.tier ? 'Quarterly Bonus: top tier locked in.' : 'Quarterly Bonus: reached.' };
+  const label = k.nextTier ? 'Next Quarterly Bonus tier' : 'Quarterly Bonus';
+  if (!k.nextTier) return { tone: 'green', label, figures: k.tier ? 'Top tier locked in' : 'Reached' };
   const [ty, tm] = today.split('-').map(Number);
   const quarterEnd = new Date(Date.UTC(ty, Math.floor((tm - 1) / 3) * 3 + 3, 1)).toISOString().slice(0, 10);
   const open = units.filter((u) => !u.unit.closeDate || u.unit.closeDate < quarterEnd).reduce((n, u) => n + u.arr, 0);
   const cover = coverage(open, k.toNextTierArr);
-  const need = `${fmtRev(plan, k.toNextTierArr)} more new ${revWord(plan)} reaches the next Quarterly Bonus tier`;
-  if (cover === null) return { tone: 'green', text: k.tier ? 'Quarterly Bonus: next tier reached.' : 'Quarterly Bonus: reached.' };
-  return cover >= 1
-    ? { tone: 'plain', text: `${need}. You have ${fmtRev(plan, open)} open this quarter.` }
-    : { tone: 'muted', text: `${need}. Only ${fmtRev(plan, open)} is open this quarter, so it’s out of reach on what you have now.` };
+  if (cover === null) return { tone: 'green', label, figures: 'Reached' };
+  return { tone: cover >= 1 ? 'plain' : 'muted', label, figures: `${fmtRev(plan, open)} open · ${fmtRev(plan, k.toNextTierArr)} to go` };
 }
