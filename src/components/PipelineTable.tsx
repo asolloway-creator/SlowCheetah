@@ -298,11 +298,11 @@ export default function PipelineTable({
                         <div className="lose-acts">
                           <span className="lose-q">Lost. Why?</span>
                           {LOST_REASONS.map((l) => (
-                            <button key={l.key} type="button" className="pipe-act" onClick={() => { setLosing(null); onLose(h, l.key); }}>
+                            <button key={l.key} type="button" className="pipe-act" onClick={() => { setLosing(null); onLose?.(h, l.key); }}>
                               {l.label}
                             </button>
                           ))}
-                          <button type="button" className="pipe-act is-quiet" onClick={() => { setLosing(null); onLose(h, null); }}>
+                          <button type="button" className="pipe-act is-quiet" onClick={() => { setLosing(null); onLose?.(h, null); }}>
                             No reason
                           </button>
                           <button type="button" className="btn-text" onClick={() => setLosing(null)}>
