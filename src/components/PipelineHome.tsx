@@ -16,10 +16,12 @@ import {
   type QuarterToDate,
   type Quote,
 } from '@/lib/calc';
-import type { DealRow } from '@/lib/queries';
+import type { DealRow, LostDeal } from '@/lib/queries';
 import DealStage from '@/components/DealStage';
 import Overview from '@/components/Overview';
 import ClosedWon from '@/components/ClosedWon';
+import { LOST_REASONS } from '@/lib/calc';
+import ClosedLost from '@/components/ClosedLost';
 import AppShell, { type View } from '@/components/app/AppShell';
 import PipelineView from '@/components/PipelineView';
 import NeedsYou from '@/components/NeedsYou';
@@ -78,6 +80,9 @@ export default function PipelineHome({
   onUnit,
   onCloseDate,
   lost = [],
+  lostDeals = [],
+  onReopenQuote,
+  onLostNote,
 }: {
   view?: View;
   email?: string;
@@ -110,6 +115,10 @@ export default function PipelineHome({
   onCloseDate?: (ids: string[], date: string | null) => Promise<Result>;
   /** Quotes marked lost in the last 90 days, for the win rate. */
   lost?: { closedAt: string; reason: string | null }[];
+  /** Every lost quote, for the Closed page. */
+  lostDeals?: LostDeal[];
+  onReopenQuote?: (id: string) => Promise<Result>;
+  onLostNote?: (id: string, note: string) => Promise<Result>;
   /** The rep's own discount targets, per line. */
   targets?: Targets;
   onTarget?: (line: Line, pct: number | null) => Promise<Result>;
@@ -153,6 +162,7 @@ export default function PipelineHome({
   const acctName = new Map(accounts.map((a) => [a.id, a.name]));
   const CALL: Record<string, string> = { commit: 'Commit', stretch: 'Stretch', next: 'Next month' };
   const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const reasonName = (key: string | null) => (key ? (LOST_REASONS.find((r) => r.key === key)?.label ?? null) : null);
   const find: FindItem[] = [
     ...quotes.map((q) => {
       const a = q.accountId ? acctName.get(q.accountId) : undefined;
@@ -175,6 +185,9 @@ export default function PipelineHome({
         const a = d.account_id ? acctName.get(d.account_id) : undefined;
         return { key: `d:${d.id}`, label: d.name, sub: ['Closed Won', day(d.created_at), a].filter(Boolean).join(' · '), also: a, href: to('deals', `deal=${d.id}`) };
       }),
+    ...lostDeals
+      .filter((d) => d.name.trim())
+      .map((d) => ({ key: `l:${d.id}`, label: d.name, sub: ['Closed Lost', reasonName(d.reason)].filter(Boolean).join(' · '), href: to('closed') })),
   ];
 
   // The count on the menu: decisions going cold; in the last week of the
@@ -263,6 +276,7 @@ export default function PipelineHome({
             )
           }
         />
+        <ClosedLost deals={lostDeals} timeZone={history.timeZone} onReopen={onReopenQuote} onNote={onLostNote} />
       </div>
     );
   } else {

@@ -406,3 +406,30 @@ export async function getQuarterToDate(userId: string, plan: CompPlan): Promise<
   ]);
   return withQuarterOpening(plan, quarterToDateFrom(deals), saved, periodKeyInZone('quarter', tz));
 }
+
+/** A quote the rep closed as lost, with why, for the Closed page. */
+export type LostDeal = { id: string; name: string; closedAt: string; reason: string | null; note: string | null };
+
+/** Every lost quote, most recently closed first. Never throws. */
+export async function listLostDeals(userId: string): Promise<LostDeal[]> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('quotes')
+      .select('id, name, closed_at, lost_reason, lost_note')
+      .eq('user_id', userId)
+      .eq('status', 'lost')
+      .order('closed_at', { ascending: false })
+      .limit(200);
+    if (error || !data) return [];
+    return data.map((d: Record<string, unknown>) => ({
+      id: String(d.id),
+      name: String(d.name ?? ''),
+      closedAt: String(d.closed_at ?? ''),
+      reason: d.lost_reason ? String(d.lost_reason) : null,
+      note: d.lost_note ? String(d.lost_note) : null,
+    }));
+  } catch {
+    return [];
+  }
+}

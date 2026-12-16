@@ -891,3 +891,35 @@ export async function deleteAccountAction(visitorId: string): Promise<Result> {
   return {};
 }
 
+
+/** A lost quote back on the open list: it was marked by mistake, or the buyer came back. */
+export async function reopenQuoteAction(id: string): Promise<Result> {
+  const { supabase, user } = await currentUser();
+  if (!user || !QUOTE_ID.test(String(id))) return { error: 'Sign in to change quotes.' };
+  const { error } = await supabase
+    .from('quotes')
+    .update({ status: 'open', closed_at: null, lost_reason: null, lost_note: null })
+    .eq('id', id)
+    .eq('user_id', user.id)
+    .eq('status', 'lost');
+  if (error) return { error: 'That didn’t go through. Try again in a moment.' };
+  revalidatePath('/', 'layout');
+  return {};
+}
+
+/** Says what happened on a quote lost as Other, after the fact. */
+export async function setLostNoteAction(id: string, note: string): Promise<Result> {
+  const { supabase, user } = await currentUser();
+  if (!user || !QUOTE_ID.test(String(id))) return { error: 'Sign in to change quotes.' };
+  const said = String(note ?? '').trim().slice(0, 280) || null;
+  const { error } = await supabase
+    .from('quotes')
+    .update({ lost_note: said })
+    .eq('id', id)
+    .eq('user_id', user.id)
+    .eq('status', 'lost')
+    .eq('lost_reason', 'other');
+  if (error) return { error: 'That didn’t go through. Try again in a moment.' };
+  revalidatePath('/', 'layout');
+  return {};
+}

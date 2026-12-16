@@ -16,7 +16,7 @@ export const VIEWS: { key: Exclude<View, 'plan'>; label: string; title: string; 
   { key: 'home', label: 'Home', title: 'Home', icon: 'home', path: '/' },
   { key: 'deals', label: 'Deal Desk', title: 'Deal Desk', icon: 'deal', path: '/deals' },
   { key: 'pipeline', label: 'Pipeline', title: 'Pipeline', icon: 'pipeline', path: '/pipeline' },
-  { key: 'closed', label: 'Closed Won', title: 'Closed Won', icon: 'closed', path: '/closed' },
+  { key: 'closed', label: 'Closed', title: 'Closed', icon: 'closed', path: '/closed' },
 ];
 
 /**
