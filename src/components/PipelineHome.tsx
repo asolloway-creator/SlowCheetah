@@ -206,6 +206,7 @@ export default function PipelineHome({
         quotes={quotes}
         onSaveQuote={onSaveQuote}
         onDeleteQuote={onDeleteQuote}
+        onLoseQuotes={onLoseQuotes}
         onUnbookDeal={onUnbookDeal}
         accounts={accounts}
         onUpdateAccount={onUpdateAccount}

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   calc,
+  LOST_REASONS,
+  type LostReason,
   periodLabel,
   type CompPlan,
   type DealAccount,
@@ -147,6 +149,7 @@ export default function DealStage({
   quotes = [],
   onSaveQuote,
   onDeleteQuote,
+  onLoseQuotes,
   onUnbookDeal,
   initialQuoteId = null,
   initialEdit = null,
@@ -195,6 +198,8 @@ export default function DealStage({
   quotes?: Quote[];
   onSaveQuote?: (q: { id?: string | null; name: string; deal: DealInput; account?: AccountDraft | null }) => Promise<{ error?: string; id?: string }>;
   onDeleteQuote?: (id: string) => Promise<{ error?: string }>;
+  /** Closed lost: keeps the quote, with its reason, out of the open list. */
+  onLoseQuotes?: (ids: string[], reason: LostReason | null) => Promise<{ error?: string }>;
   /** A booked deal back in the pipeline as an open quote. */
   onUnbookDeal?: (id: string) => Promise<{ error?: string; id?: string }>;
   /** The quote the page opens on (signed in: the most recent one). */
@@ -225,6 +230,8 @@ export default function DealStage({
   const [quoteBusy, setQuoteBusy] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [losing, setLosing] = useState(false);
+  const [lostName, setLostName] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState(false);
   const [msg, setMsg] = useState<{ booked?: boolean; updated?: boolean; quoted?: boolean; error?: string }>({});
@@ -485,6 +492,8 @@ export default function DealStage({
     setMsg({});
     setNaming(false);
     setRemoving(false);
+    setLosing(false);
+    setLostName(null);
     setQuoteError(null);
   }
 
@@ -547,6 +556,22 @@ export default function DealStage({
       setBookName('');
     }
     setMsg(error ? { error } : { booked: true });
+  }
+
+  async function loseQuote(reason: LostReason | null) {
+    if (!activeQuote || !onLoseQuotes) return;
+    const name = active ? quoteLabel(active) : 'The quote';
+    setQuoteBusy(true);
+    let res: { error?: string };
+    try {
+      res = await onLoseQuotes([activeQuote], reason);
+    } catch {
+      res = { error: 'Could not reach the server. Check your connection and try again.' };
+    }
+    setQuoteBusy(false);
+    if (res.error) return setQuoteError(res.error);
+    newDeal();
+    setLostName(name);
   }
 
   async function removeQuote() {
@@ -1202,6 +1227,32 @@ export default function DealStage({
                         </>
                       )}
                     </div>
+                    {app && active && !editing && onLoseQuotes && (
+                      <div className="lose-row">
+                        {losing ? (
+                          <>
+                            <p className="lose-q">Closed lost. Why?</p>
+                            <div className="lose-acts">
+                              {LOST_REASONS.map((l) => (
+                                <button key={l.key} type="button" className="pipe-act" disabled={quoteBusy} onClick={() => void loseQuote(l.key)}>
+                                  {l.label}
+                                </button>
+                              ))}
+                              <button type="button" className="pipe-act is-quiet" disabled={quoteBusy} onClick={() => void loseQuote(null)}>
+                                No reason
+                              </button>
+                              <button type="button" className="btn-text" onClick={() => setLosing(false)}>
+                                Cancel
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <button type="button" className="btn btn-secondary lose-btn" disabled={quoteBusy} onClick={() => setLosing(true)}>
+                            Closed lost
+                          </button>
+                        )}
+                      </div>
+                    )}
                     </>
                     )
                   )}
@@ -1209,6 +1260,7 @@ export default function DealStage({
                   {quoteError && <p className="after is-error">{quoteError}</p>}
                   {msg.error && <p className="after is-error">{msg.error}</p>}
                   {msg.updated && <p className="after">Changes saved. Your numbers and booked deals include them.</p>}
+                  {lostName && <p className="after">{lostName} is marked lost and out of your pipeline. It counts toward your win rate.</p>}
                   {msg.quoted && <p className="after">Saved to your open quotes. When it closes, book it from there in one tap.</p>}
                   {msg.booked && (
                     <>

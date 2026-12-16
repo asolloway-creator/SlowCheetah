@@ -2489,3 +2489,9 @@ main.app { padding-bottom: 56px; }
   .pt-sort-phone select { height: 34px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--white); font: 550 13px/1 var(--ui); color: var(--ink); }
   .pt-table td[data-label]::before { white-space: nowrap; }
 }
+
+/* Closed lost, under the book row on an open quote. */
+.lose-row { margin-top: 10px; }
+.lose-btn { width: 100%; height: 44px; color: var(--ink-2); }
+.lose-q { margin: 0 0 8px; font: 600 13px/1.3 var(--ui); color: var(--ink-2); }
+.lose-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
