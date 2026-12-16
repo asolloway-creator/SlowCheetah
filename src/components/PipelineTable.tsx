@@ -77,6 +77,7 @@ export default function PipelineTable({
 }) {
   const [sort, setSort] = useState<{ key: Key; dir: 1 | -1 }>({ key: 'attention', dir: 1 });
   const [asking, setAsking] = useState<Set<string>>(new Set());
+  const [losing, setLosing] = useState<string | null>(null);
   if (!rows.length) return null;
 
   const val = (r: PipelineRow, k: Key): number | string => {
@@ -285,23 +286,32 @@ export default function PipelineTable({
                             {out ? 'Offer out' : asked ? 'Hide offer' : 'Sign-by offer'}
                           </button>
                         )}
-                        <select
-                          className="pt-lose"
-                          aria-label={`Mark ${nameOf(h)} lost`}
-                          value=""
-                          onChange={(e) => onLose(h, e.target.value === 'skip' ? null : (e.target.value as LostReason))}
-                        >
-                          <option value="">Lost…</option>
-                          {LOST_REASONS.map((l) => (
-                            <option key={l.key} value={l.key}>
-                              {l.label}
-                            </option>
-                          ))}
-                          <option value="skip">No reason</option>
-                        </select>
+                        <button type="button" className="pipe-act pt-lose" aria-expanded={losing === u.key} aria-label={`Mark ${nameOf(h)} lost`} onClick={() => setLosing(losing === u.key ? null : u.key)}>
+                          Lost
+                        </button>
                       </td>
                     )}
                   </tr>
+                  {losing === u.key && (
+                    <tr className="pt-offer-row">
+                      <td colSpan={cols}>
+                        <div className="lose-acts">
+                          <span className="lose-q">Lost. Why?</span>
+                          {LOST_REASONS.map((l) => (
+                            <button key={l.key} type="button" className="pipe-act" onClick={() => { setLosing(null); onLose(h, l.key); }}>
+                              {l.label}
+                            </button>
+                          ))}
+                          <button type="button" className="pipe-act is-quiet" onClick={() => { setLosing(null); onLose(h, null); }}>
+                            No reason
+                          </button>
+                          <button type="button" className="btn-text" onClick={() => setLosing(null)}>
+                            Cancel
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
                   {single && (out || asked) && (
                     <tr className="pt-offer-row">
                       <td colSpan={cols}>
