@@ -72,7 +72,7 @@ export default function PipelineTable({
   offerBusy: string | null;
   onCall: (h: UnitHealth, f: Forecast) => void;
   onCloseDate: (h: UnitHealth, date: string | null) => void;
-  onLose?: (h: UnitHealth, reason: LostReason | null, note?: string | null) => void;
+  onLose?: (h: UnitHealth, reason: LostReason | null, note?: string | null, checkBackOn?: string | null) => void;
   onOffer: (q: Quote, deal: DealInput | null) => void;
   openHref: (quoteId: string) => string;
 }) {
@@ -298,9 +298,9 @@ export default function PipelineTable({
                       <td colSpan={cols}>
                         <LostReasons
                           onCancel={() => setLosing(null)}
-                          onPick={(reason, note) => {
+                          onPick={(reason, note, back) => {
                             setLosing(null);
-                            onLose?.(h, reason, note);
+                            onLose?.(h, reason, note, back);
                           }}
                         />
                       </td>

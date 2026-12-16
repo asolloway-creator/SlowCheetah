@@ -406,3 +406,70 @@ export async function getQuarterToDate(userId: string, plan: CompPlan): Promise<
   ]);
   return withQuarterOpening(plan, quarterToDateFrom(deals), saved, periodKeyInZone('quarter', tz));
 }
+
+/** A quote the rep closed as lost, with why, for search and the check-back. */
+export type LostDeal = {
+  id: string;
+  name: string;
+  closedAt: string;
+  reason: string | null;
+  note: string | null;
+  /** 'YYYY-MM-DD': the day the rep said to look at it again, if they did. */
+  checkBackOn: string | null;
+};
+
+/** Every lost quote, most recently closed first. Never throws. */
+export async function listLostDeals(userId: string): Promise<LostDeal[]> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('quotes')
+      .select('id, name, closed_at, lost_reason, lost_note, check_back_on')
+      .eq('user_id', userId)
+      .eq('status', 'lost')
+      .order('closed_at', { ascending: false })
+      .limit(200);
+    if (error || !data) return [];
+    return data.map((d: Record<string, unknown>) => ({
+      id: String(d.id),
+      name: String(d.name ?? ''),
+      closedAt: String(d.closed_at ?? ''),
+      reason: d.lost_reason ? String(d.lost_reason) : null,
+      note: d.lost_note ? String(d.lost_note) : null,
+      checkBackOn: typeof d.check_back_on === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.check_back_on) ? d.check_back_on : null,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/** One lost quote with its deal, to look at on the deal desk. */
+export type LostQuote = LostDeal & { deal: DealInput };
+
+export async function getLostQuote(userId: string, id: string): Promise<LostQuote | null> {
+  try {
+    const supabase = await createClient();
+    const { data: d, error } = await supabase.from('quotes').select('*').eq('user_id', userId).eq('id', id).eq('status', 'lost').maybeSingle();
+    if (error || !d) return null;
+    const r = d as Record<string, unknown>;
+    return {
+      id: String(r.id),
+      name: String(r.name ?? ''),
+      closedAt: String(r.closed_at ?? ''),
+      reason: r.lost_reason ? String(r.lost_reason) : null,
+      note: r.lost_note ? String(r.lost_note) : null,
+      checkBackOn: typeof r.check_back_on === 'string' ? r.check_back_on : null,
+      deal: {
+        oneTime: num(r.one_time_amount),
+        subscription: num(r.subscription_amount),
+        subMode: r.subscription_mode === 'acv' ? 'acv' : 'mrr',
+        units: Math.max(1, num(r.units)),
+        oneTimeDiscountPct: num(r.one_time_discount_pct),
+        subscriptionDiscountPct: num(r.subscription_discount_pct),
+        ...(num(r.hardware_amount ?? 0) > 0 ? { hardware: num(r.hardware_amount), hardwareDiscountPct: num(r.hardware_discount_pct ?? 0) } : {}),
+      },
+    };
+  } catch {
+    return null;
+  }
+}

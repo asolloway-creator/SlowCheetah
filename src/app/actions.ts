@@ -763,16 +763,18 @@ export async function updateAccountAction(id: string, patch: { name?: string; on
  * later. Removing a quote (deleteQuoteAction) is for ones that were never
  * real and counts nowhere.
  */
-export async function loseQuotesAction(ids: string[], reason: LostReason | null, note?: string | null): Promise<Result> {
+export async function loseQuotesAction(ids: string[], reason: LostReason | null, note?: string | null, checkBackOn?: string | null): Promise<Result> {
   const { supabase, user } = await currentUser();
   const clean = (Array.isArray(ids) ? ids : []).filter((id) => QUOTE_ID.test(String(id))).slice(0, 50);
   if (!user || !clean.length) return { error: 'Sign in to change quotes.' };
   const why = reason && LOST_REASONS.some((r) => r.key === reason) ? reason : null;
   // What "Other" was, in the rep's words; kept only with that reason.
   const said = why === 'other' && typeof note === 'string' ? note.trim().slice(0, 280) || null : null;
+  // A day to look at it again, only for the two reasons that are about when.
+  const back = (why === 'timing' || why === 'no_decision') && typeof checkBackOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(checkBackOn) ? checkBackOn : null;
   const { error } = await supabase
     .from('quotes')
-    .update({ status: 'lost', closed_at: new Date().toISOString(), lost_reason: why, lost_note: said, forecast: null, forecast_at: null })
+    .update({ status: 'lost', closed_at: new Date().toISOString(), lost_reason: why, lost_note: said, check_back_on: back, forecast: null, forecast_at: null })
     .in('id', clean)
     .eq('user_id', user.id);
   if (error) return { error: 'That didn’t go through. Try again in a moment.' };
@@ -891,3 +893,29 @@ export async function deleteAccountAction(visitorId: string): Promise<Result> {
   return {};
 }
 
+
+/** Lost quotes back on the open list: marked by mistake, or the buyer came back. */
+export async function reopenQuotesAction(ids: string[]): Promise<Result> {
+  const { supabase, user } = await currentUser();
+  const clean = (Array.isArray(ids) ? ids : []).filter((id) => QUOTE_ID.test(String(id))).slice(0, 50);
+  if (!user || !clean.length) return { error: 'Sign in to change quotes.' };
+  const { error } = await supabase
+    .from('quotes')
+    .update({ status: 'open', closed_at: null, lost_reason: null, lost_note: null, check_back_on: null })
+    .in('id', clean)
+    .eq('user_id', user.id)
+    .eq('status', 'lost');
+  if (error) return { error: 'That didn’t go through. Try again in a moment.' };
+  revalidatePath('/', 'layout');
+  return {};
+}
+
+/** "Not now" on a check-back: the quote stays lost and stops asking. */
+export async function dismissCheckBackAction(id: string): Promise<Result> {
+  const { supabase, user } = await currentUser();
+  if (!user || !QUOTE_ID.test(String(id))) return { error: 'Sign in to change quotes.' };
+  const { error } = await supabase.from('quotes').update({ check_back_on: null }).eq('id', id).eq('user_id', user.id).eq('status', 'lost');
+  if (error) return { error: 'That didn’t go through. Try again in a moment.' };
+  revalidatePath('/', 'layout');
+  return {};
+}

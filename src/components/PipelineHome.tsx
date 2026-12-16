@@ -12,11 +12,12 @@ import {
   type LostReason,
   type Opening,
   type OpeningInput,
+  LOST_REASONS,
   type PeriodToDate,
   type QuarterToDate,
   type Quote,
 } from '@/lib/calc';
-import type { DealRow } from '@/lib/queries';
+import type { DealRow, LostDeal, LostQuote } from '@/lib/queries';
 import DealStage from '@/components/DealStage';
 import Overview from '@/components/Overview';
 import ClosedWon from '@/components/ClosedWon';
@@ -69,6 +70,10 @@ export default function PipelineHome({
   onUpdateAccount,
   onAssignAccount,
   onLoseQuotes,
+  onReopenQuotes,
+  onDismissCheckBack,
+  lostDeals = [],
+  lostQuote = null,
   onMakeOffer,
   onWithdrawOffer,
   quarter = null,
@@ -124,7 +129,14 @@ export default function PipelineHome({
   /** The rep's call on open quotes. */
   onForecast?: (ids: string[], forecast: Forecast | null) => Promise<Result>;
   onUpdateAccount?: (id: string, patch: { name?: string; oneDecision?: boolean }) => Promise<Result>;
-  onLoseQuotes?: (ids: string[], reason: LostReason | null, note?: string | null) => Promise<Result>;
+  onLoseQuotes?: (ids: string[], reason: LostReason | null, note?: string | null, checkBackOn?: string | null) => Promise<Result>;
+  /** Lost quotes back on the open list (Undo, a check-back, Reopen). */
+  onReopenQuotes?: (ids: string[]) => Promise<Result>;
+  onDismissCheckBack?: (id: string) => Promise<Result>;
+  /** Every lost quote: what search finds, and what asked to be checked on. */
+  lostDeals?: LostDeal[];
+  /** The lost quote the desk was opened on, from search. */
+  lostQuote?: LostQuote | null;
   /** A sign-by offer on an open quote, and taking it back. */
   onMakeOffer?: (id: string, deal: DealInput, expires: string) => Promise<Result>;
   onWithdrawOffer?: (id: string) => Promise<Result>;
@@ -152,6 +164,7 @@ export default function PipelineHome({
   // and booked deals, each opening on the deal desk.
   const acctName = new Map(accounts.map((a) => [a.id, a.name]));
   const CALL: Record<string, string> = { commit: 'Commit', stretch: 'Stretch', next: 'Next month' };
+  const reasonName = (key: string | null) => (key ? (LOST_REASONS.find((r) => r.key === key)?.label ?? null) : null);
   const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const find: FindItem[] = [
     ...quotes.map((q) => {
@@ -175,6 +188,9 @@ export default function PipelineHome({
         const a = d.account_id ? acctName.get(d.account_id) : undefined;
         return { key: `d:${d.id}`, label: d.name, sub: ['Closed Won', day(d.created_at), a].filter(Boolean).join(' · '), also: a, href: to('deals', `deal=${d.id}`) };
       }),
+    ...lostDeals
+      .filter((d) => d.name.trim())
+      .map((d) => ({ key: `l:${d.id}`, label: d.name, sub: ['Closed lost', reasonName(d.reason)].filter(Boolean).join(' · '), href: to('deals', `quote=${d.id}`) })),
   ];
 
   // The count on the menu: decisions going cold; in the last week of the
@@ -214,6 +230,9 @@ export default function PipelineHome({
         initialQuoteId={open.quote ?? null}
         initialEdit={editRow}
         bookedHref={to('closed')}
+        onReopenQuotes={onReopenQuotes}
+        lostQuote={lostQuote}
+        quoteHref={(id) => to('deals', `quote=${id}`)}
       />
     );
   } else if (view === 'pipeline') {
@@ -232,6 +251,7 @@ export default function PipelineHome({
           onForecast={onForecast}
           onCloseDate={onCloseDate}
           onLose={onLoseQuotes}
+          onReopen={onReopenQuotes}
           onMakeOffer={onMakeOffer}
           onWithdrawOffer={onWithdrawOffer}
           openHref={(id) => to('deals', `quote=${id}`)}
@@ -292,6 +312,9 @@ export default function PipelineHome({
             openHref={(id) => to('deals', `quote=${id}`)}
             pipelineHref={to('pipeline')}
             deskHref={to('deals')}
+            checkBacks={lostDeals.filter((d) => d.checkBackOn && d.checkBackOn <= calendar.today)}
+            onReopen={onReopenQuotes}
+            onDismiss={onDismissCheckBack}
           />
         }
       />

@@ -6,6 +6,7 @@ import LostReasons from '@/components/LostReasons';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   calc,
+  LOST_REASONS,
   type LostReason,
   periodLabel,
   type CompPlan,
@@ -29,7 +30,7 @@ import DealResult from '@/components/DealResult';
 import QuotesRail, { quoteLabel } from '@/components/QuotesRail';
 import AccountPicker, { type AccountChoice } from '@/components/AccountPicker';
 import { track, trackOnce, type TrackContext } from '@/lib/track';
-import type { DealRow } from '@/lib/queries';
+import type { DealRow, LostQuote } from '@/lib/queries';
 import type { Targets } from '@/components/discounts';
 import {
   EMPTY,
@@ -150,6 +151,9 @@ export default function DealStage({
   onSaveQuote,
   onDeleteQuote,
   onLoseQuotes,
+  onReopenQuotes,
+  lostQuote = null,
+  quoteHref,
   onUnbookDeal,
   initialQuoteId = null,
   initialEdit = null,
@@ -199,7 +203,13 @@ export default function DealStage({
   onSaveQuote?: (q: { id?: string | null; name: string; deal: DealInput; account?: AccountDraft | null }) => Promise<{ error?: string; id?: string }>;
   onDeleteQuote?: (id: string) => Promise<{ error?: string }>;
   /** Closed lost: keeps the quote, with its reason, out of the open list. */
-  onLoseQuotes?: (ids: string[], reason: LostReason | null, note?: string | null) => Promise<{ error?: string }>;
+  onLoseQuotes?: (ids: string[], reason: LostReason | null, note?: string | null, checkBackOn?: string | null) => Promise<{ error?: string }>;
+  /** Lost quotes back on the open list. */
+  onReopenQuotes?: (ids: string[]) => Promise<{ error?: string }>;
+  /** A lost quote opened from search: its deal is on the card, with why it was lost. */
+  lostQuote?: LostQuote | null;
+  /** Where a quote opens on the desk. */
+  quoteHref?: (id: string) => string;
   /** A booked deal back in the pipeline as an open quote. */
   onUnbookDeal?: (id: string) => Promise<{ error?: string; id?: string }>;
   /** The quote the page opens on (signed in: the most recent one). */
@@ -220,7 +230,7 @@ export default function DealStage({
 }) {
   const startQuote = initialQuoteId ? (quotes.find((q) => q.id === initialQuoteId) ?? null) : null;
   const [deal, setDeal] = useState<DealInput>(
-    initialEdit ? dealFromRow(initialEdit) : (startQuote?.deal ?? initialDeal ?? (demo ? SAMPLE : EMPTY)),
+    initialEdit ? dealFromRow(initialEdit) : (startQuote?.deal ?? lostQuote?.deal ?? initialDeal ?? (demo ? SAMPLE : EMPTY)),
   );
   // The open quote on the card, if the deal on it is one. Quotes are deals the
   // rep is still working: saved to come back to, booked when they close.
@@ -231,7 +241,7 @@ export default function DealStage({
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
   const [losing, setLosing] = useState(false);
-  const [lostName, setLostName] = useState<string | null>(null);
+  const [lostName, setLostName] = useState<{ id: string; name: string } | null>(null);
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState(false);
   const [msg, setMsg] = useState<{ booked?: boolean; updated?: boolean; quoted?: boolean; error?: string }>({});
@@ -558,20 +568,37 @@ export default function DealStage({
     setMsg(error ? { error } : { booked: true });
   }
 
-  async function loseQuote(reason: LostReason | null, note: string | null) {
+  async function loseQuote(reason: LostReason | null, note: string | null, checkBackOn: string | null) {
     if (!activeQuote || !onLoseQuotes) return;
     const name = active ? quoteLabel(active) : 'The quote';
     setQuoteBusy(true);
     let res: { error?: string };
     try {
-      res = await onLoseQuotes([activeQuote], reason, note);
+      res = await onLoseQuotes([activeQuote], reason, note, checkBackOn);
     } catch {
       res = { error: 'Could not reach the server. Check your connection and try again.' };
     }
     setQuoteBusy(false);
     if (res.error) return setQuoteError(res.error);
+    const id = activeQuote;
     newDeal();
-    setLostName(name);
+    setLostName({ id, name });
+  }
+
+  // Back on the open list, and opened on the desk.
+  async function reopen(id: string) {
+    if (!onReopenQuotes) return;
+    setQuoteBusy(true);
+    let res: { error?: string };
+    try {
+      res = await onReopenQuotes([id]);
+    } catch {
+      res = { error: 'Could not reach the server. Check your connection and try again.' };
+    }
+    setQuoteBusy(false);
+    if (res.error) return setQuoteError(res.error);
+    if (quoteHref) router.push(quoteHref(id));
+    else router.refresh();
   }
 
   async function removeQuote() {
@@ -975,7 +1002,7 @@ export default function DealStage({
             <article className="deal-card" id="deal-card" aria-labelledby="outcome-h" aria-busy={show.playing || undefined}>
               {/* In the workspace the page head already says the period: the card
                   only names what's on it, an open quote or a booked deal. */}
-              {(!app || active || editing) && (
+              {(!app || active || editing || lostQuote) && (
               <header className="dc-head">
                 {showcase && (
                   <p className="dc-note">
@@ -988,6 +1015,20 @@ export default function DealStage({
                     <button type="button" className="btn-text" onClick={newDeal}>
                       Cancel
                     </button>
+                  </p>
+                ) : lostQuote && !active ? (
+                  <p className="dc-note">
+                    <b>{lostQuote.name.trim() || 'Unnamed quote'}</b> · closed lost
+                    {lostQuote.reason ? ` · ${LOST_REASONS.find((r) => r.key === lostQuote.reason)?.label ?? lostQuote.reason}` : ''}
+                    {lostQuote.note ? ` · ${lostQuote.note}` : ''}
+                    {onReopenQuotes && (
+                      <>
+                        {' '}·{' '}
+                        <button type="button" className="btn-text" disabled={quoteBusy} onClick={() => void reopen(lostQuote.id)}>
+                          Reopen
+                        </button>
+                      </>
+                    )}
                   </p>
                 ) : active ? (
                   <p className="dc-note">
@@ -1231,7 +1272,7 @@ export default function DealStage({
                       <div className="lose-row">
                         {losing ? (
                           <>
-                            <LostReasons busy={quoteBusy} onCancel={() => setLosing(false)} onPick={(reason, note) => void loseQuote(reason, note)} />
+                            <LostReasons busy={quoteBusy} onCancel={() => setLosing(false)} onPick={(reason, note, back) => void loseQuote(reason, note, back)} />
                           </>
                         ) : (
                           <button type="button" className="btn btn-secondary lose-btn" disabled={quoteBusy} onClick={() => setLosing(true)}>
@@ -1247,7 +1288,16 @@ export default function DealStage({
                   {quoteError && <p className="after is-error">{quoteError}</p>}
                   {msg.error && <p className="after is-error">{msg.error}</p>}
                   {msg.updated && <p className="after">Changes saved. Your numbers and booked deals include them.</p>}
-                  {lostName && <p className="after">{lostName} is marked lost and out of your pipeline. It counts toward your win rate.</p>}
+                  {lostName && (
+                    <p className="after">
+                      {lostName.name} is marked lost and counts toward your win rate.{' '}
+                      {onReopenQuotes && (
+                        <button type="button" className="btn-text" disabled={quoteBusy} onClick={() => void reopen(lostName.id)}>
+                          Undo
+                        </button>
+                      )}
+                    </p>
+                  )}
                   {msg.quoted && <p className="after">Saved to your open quotes. When it closes, book it from there in one tap.</p>}
                   {msg.booked && (
                     <>

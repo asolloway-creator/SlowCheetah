@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { currentUser, getCompPlan, getGoalHistory, getOpening, getPeriodToDate, getQuarterToDate, getTargets, listAccounts, listDeals, listLost, listQuotes, repTimeZone } from '@/lib/queries';
+import { currentUser, getCompPlan, getGoalHistory, getOpening, getPeriodToDate, getQuarterToDate, getTargets, listAccounts, listDeals, getLostQuote, listLost, listLostDeals, listQuotes, repTimeZone } from '@/lib/queries';
 import { calendarInZone } from '@/lib/calc';
 import { lastPeriodCredit, lastPeriodPosition, nextPeriodStart, quarterView } from '@/lib/rollover';
 import {
@@ -15,6 +15,8 @@ import {
   saveTargetAction,
   assignAccountAction,
   loseQuotesAction,
+  reopenQuotesAction,
+  dismissCheckBackAction,
   makeOfferAction,
   revertExpiredOffers,
   withdrawOfferAction,
@@ -48,7 +50,7 @@ export default async function Workspace({ view, search = {} }: { view: View; sea
   await revertExpiredOffers(calendar.today);
   // Only queried when the plan actually has a kicker — no extra query for
   // the common case.
-  const [{ deals: _period, opening, ...ptd }, qtd, quotes, deals, targets, accounts, saved, lost, goals] = await Promise.all([
+  const [{ deals: _period, opening, ...ptd }, qtd, quotes, deals, targets, accounts, saved, lost, goals, lostDeals, lostQuote] = await Promise.all([
     getPeriodToDate(user.id, plan),
     plan.quarterly_kicker ? getQuarterToDate(user.id, plan) : Promise.resolve(null),
     // Calls and "carried" are read against where this period began.
@@ -60,6 +62,9 @@ export default async function Workspace({ view, search = {} }: { view: View; sea
     // For the win rate: the last 90 days, read with a day to spare.
     listLost(user.id, new Date(Date.parse(calendar.today) - 91 * 86400000)),
     getGoalHistory(user.id),
+    listLostDeals(user.id),
+    // A lost quote opened from search.
+    view === 'deals' && one(search.quote) ? getLostQuote(user.id, one(search.quote)!) : Promise.resolve(null),
   ]);
   void _period;
   // The quarter as one timeline, and how the period just ended came out.
@@ -103,6 +108,10 @@ export default async function Workspace({ view, search = {} }: { view: View; sea
       onUpdateAccount={updateAccountAction}
       onAssignAccount={assignAccountAction}
       onLoseQuotes={loseQuotesAction}
+      onReopenQuotes={reopenQuotesAction}
+      onDismissCheckBack={dismissCheckBackAction}
+      lostDeals={lostDeals}
+      lostQuote={lostQuote}
       onMakeOffer={makeOfferAction}
       onWithdrawOffer={withdrawOfferAction}
     />

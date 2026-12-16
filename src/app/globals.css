@@ -2500,3 +2500,7 @@ main.app { padding-bottom: 56px; }
 .lose-other .lose-q { margin: 0; flex-basis: 100%; }
 .lose-note { flex: 1 1 220px; min-width: 0; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--white); font: 500 13px/1 var(--ui); color: var(--ink); }
 .lose-note:focus-visible { outline: none; box-shadow: var(--ring); }
+.lose-date { flex: 0 0 auto; width: 150px; }
+.pv-undo { margin: 0 0 10px; font: 500 13.5px/1.4 var(--ui); color: var(--ink-2); }
+.ph-flag.is-checkback { color: var(--ink-2); }
+.ny-row .pipe-acts { flex: none; align-self: center; }

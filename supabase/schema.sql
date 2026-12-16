@@ -119,6 +119,13 @@
 --   alter table public.quotes add column if not exists lost_reason text check (lost_reason in ('price', 'competitor', 'no_decision', 'timing', 'other'));
 --   create index if not exists quotes_user_status_idx on public.quotes (user_id, status);
 --
+-- v26 (2026-12-16) keeps what "Other" was and when to look again. quotes.lost_note
+-- (up to 280 characters, with reason 'other') and quotes.check_back_on (a date,
+-- with reason 'timing' or 'no_decision'; that day the quote comes back to
+-- Needs you). Additive, applied 2026-12-16:
+--   alter table public.quotes add column if not exists lost_note text check (lost_note is null or char_length(lost_note) <= 280);
+--   alter table public.quotes add column if not exists check_back_on date;
+--
 -- v22 (2026-10-30) adds what the rep sells and the company's discount limits
 -- to comp_plans: sells_equipment (Equipment is its own one-time line; it pays
 -- hardware_rate when set, otherwise it counts like services at

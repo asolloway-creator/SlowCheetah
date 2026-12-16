@@ -2,6 +2,8 @@ import Link from 'next/link';
 import type { CompPlan, DealAccount, PeriodToDate, QuarterToDate, Quote } from '@/lib/calc';
 import { needsYou, NEED_WORDS } from '@/lib/needs';
 import { fmtMoney } from '@/lib/format';
+import type { LostDeal } from '@/lib/queries';
+import CheckBacks from '@/components/CheckBacks';
 
 /** How many moves Home shows; the rest are one click away on Pipeline. */
 const SHOWN = 3;
@@ -22,6 +24,9 @@ export default function NeedsYou({
   openHref,
   pipelineHref,
   deskHref,
+  checkBacks = [],
+  onReopen,
+  onDismiss,
 }: {
   plan: CompPlan;
   ptd: PeriodToDate;
@@ -34,6 +39,10 @@ export default function NeedsYou({
   openHref: (quoteId: string) => string;
   pipelineHref: string;
   deskHref: string;
+  /** Lost deals whose check-back day has come. */
+  checkBacks?: LostDeal[];
+  onReopen?: (ids: string[]) => Promise<{ error?: string }>;
+  onDismiss?: (id: string) => Promise<{ error?: string }>;
 }) {
   const needs = needsYou(plan, ptd, qtd, quotes, accounts, today, left);
   const top = needs.slice(0, SHOWN);
@@ -49,8 +58,9 @@ export default function NeedsYou({
           </Link>
         )}
       </header>
-      {top.length > 0 ? (
+      {top.length > 0 || checkBacks.length > 0 ? (
         <ul className="ny-list">
+          <CheckBacks deals={checkBacks} onReopen={onReopen} onDismiss={onDismiss} />
           {top.map((n) => (
             <li key={n.key} className={`ny-row is-${n.kind}`}>
               <div className="ny-main">

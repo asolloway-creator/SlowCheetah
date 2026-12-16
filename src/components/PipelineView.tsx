@@ -40,6 +40,7 @@ export default function PipelineView({
   onForecast,
   onCloseDate,
   onLose,
+  onReopen,
   onMakeOffer,
   onWithdrawOffer,
   openHref,
@@ -56,7 +57,9 @@ export default function PipelineView({
   targets?: Targets;
   onForecast?: (ids: string[], forecast: Forecast | null) => Promise<{ error?: string }>;
   onCloseDate?: (ids: string[], date: string | null) => Promise<{ error?: string }>;
-  onLose?: (ids: string[], reason: LostReason | null, note?: string | null) => Promise<{ error?: string }>;
+  onLose?: (ids: string[], reason: LostReason | null, note?: string | null, checkBackOn?: string | null) => Promise<{ error?: string }>;
+  /** Takes a lost quote back, for Undo. */
+  onReopen?: (ids: string[]) => Promise<{ error?: string }>;
   onMakeOffer?: (id: string, deal: DealInput, expires: string) => Promise<{ error?: string }>;
   onWithdrawOffer?: (id: string) => Promise<{ error?: string }>;
   /** Where a decision's name links: its quote on the deal desk. */
@@ -67,6 +70,7 @@ export default function PipelineView({
   const [dates, setDates] = useState<Record<string, string | null>>({});
   const [gone, setGone] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ ids: string[]; name: string } | null>(null);
   const [offerBusy, setOfferBusy] = useState<string | null>(null);
 
   // The first day after this period: a close date on or past it counts the
@@ -217,10 +221,22 @@ export default function PipelineView({
     setDates((c) => ({ ...c, ...Object.fromEntries(ids(h).map((id) => [id, date])) }));
     if (onCloseDate) void run(() => onCloseDate(ids(h), date));
   }
-  function lose(h: UnitHealth, reason: LostReason | null, note?: string | null) {
+  function lose(h: UnitHealth, reason: LostReason | null, note?: string | null, checkBackOn?: string | null) {
     if (!onLose) return;
-    setGone((g) => new Set([...g, ...ids(h)]));
-    void run(() => onLose(ids(h), reason, note));
+    const got = ids(h);
+    setGone((g) => new Set([...g, ...got]));
+    void run(() => onLose(got, reason, note, checkBackOn));
+    if (onReopen) {
+      setUndo({ ids: got, name: h.unit.label || 'The quote' });
+      window.setTimeout(() => setUndo((u) => (u && u.ids[0] === got[0] ? null : u)), 9000);
+    }
+  }
+  function undoLose() {
+    if (!undo || !onReopen) return;
+    const got = undo.ids;
+    setUndo(null);
+    setGone((g) => new Set([...g].filter((id) => !got.includes(id))));
+    void run(() => onReopen(got));
   }
   async function offer(q: Quote, deal: DealInput | null) {
     const act = deal ? onMakeOffer && (() => onMakeOffer(q.id, deal, lastDay)) : onWithdrawOffer && (() => onWithdrawOffer(q.id));
@@ -248,6 +264,14 @@ export default function PipelineView({
         <ScenarioStrip plan={plan} ladder={lad} scenarios={scenarios} all={allL} read={read} />
         <HealthLine plan={plan} ptd={ptd} qtd={qtd} units={health} deals={deals} lost={lost} calendar={calendar} />
       </section>
+      {undo && (
+        <p className="pv-undo" role="status">
+          {undo.name} is marked lost.{' '}
+          <button type="button" className="btn-text" onClick={undoLose}>
+            Undo
+          </button>
+        </p>
+      )}
       <PipelineTable
         plan={plan}
         rows={rows}
