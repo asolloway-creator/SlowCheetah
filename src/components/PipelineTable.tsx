@@ -225,7 +225,7 @@ export default function PipelineTable({
                         {st ? (
                           <>
                             <span className="pt-qv">+{pctText(st.share)}</span>
-                            <span className="pt-qs">{pctText(st.after)} after it</span>
+                            <span className="pt-qs">→ {pctText(st.after)}</span>
                             <QuotaBar
                               size="sm"
                               domain={domain}
