@@ -112,7 +112,7 @@ export default function ClosedWon({
               last={prev && prev.count > 0 ? { label: prev.name.split(' ')[0], totals: periodTotals(prev.plan, prev.rows, prev.lift) } : null}
             />
           )}
-          <DealRows plan={plan} bar={bar} timeZone={timeZone} onDelete={onDelete} onEdit={onEdit} onUnbook={onUnbook} />
+          <DealRows plan={plan} bar={bar} timeZone={timeZone} targets={targets} onDelete={onDelete} onEdit={onEdit} onUnbook={onUnbook} />
         </div>
       </div>
     </section>
@@ -173,6 +173,7 @@ function DealRows({
   plan,
   bar,
   timeZone,
+  targets,
   onDelete,
   onEdit,
   onUnbook,
@@ -180,6 +181,7 @@ function DealRows({
   plan: CompPlan;
   bar: PeriodBar;
   timeZone: string;
+  targets: Targets;
   onDelete: (id: string) => Promise<{ error?: string }>;
   onEdit?: (d: DealRow) => void;
   onUnbook?: (d: DealRow) => Promise<{ error?: string }>;
@@ -212,74 +214,161 @@ function DealRows({
   }
 
   const lines: Line[] = ['software', 'services', ...(sellsEquipment(plan) ? (['hardware'] as Line[]) : [])];
-  const word: Record<Line, string> = { software: 'subscription', services: 'services', hardware: 'equipment' };
+  const word: Record<Line, string> = { software: 'Subscription', services: 'Services', hardware: 'Equipment' };
+  const sum = periodTotals(bar.plan, bar.rows, bar.lift);
+  const earnedTotal = rows.reduce((n, d) => n + earnedNow(bar.plan, d, bar.lift), 0);
+  const lostTotal = sum.lost;
+  const anyTarget = lines.some((l) => targets[l] !== undefined);
 
   return (
     <div className="cw-rows">
       <h3 className="cw-sub">Deals closed in {bar.name}</h3>
-      <ul className="cw-list">
-        {rows.map((d) => {
-          let list = 0;
-          let off = 0;
-          const per = lines
-            .map((l) => {
-              const o = offByLine(plan, d)[l];
-              list += o.list;
-              off += o.off;
-              return o.list > 0 ? `${word[l]} ${Math.round((o.off / o.list) * 100)}%` : null;
-            })
-            .filter(Boolean)
-            .join(' · ');
-          const avg = list > 0 ? (off / list) * 100 : 0;
-          const lost = LINES.reduce((n, l) => n + lostNow(bar.plan, d, bar.lift)[l], 0);
-          const share = d.quota_credit / Math.max(bar.goal, 1);
-          const name = d.name || `Deal from ${fmtDate(d.created_at)}`;
-          return (
-            <li key={d.id} className="cw-row">
-              <span className="cw-r-name">
-                {d.name || <span className="is-dim">Unnamed</span>}
-                {d.kind === 'upsell' && <span className="t-kind">Upsell</span>}
-                <span className="cw-r-date">{fmtDay(d.created_at, timeZone)}</span>
-              </span>
-              <span className="cw-r-size">
-                <span className="cw-bar" aria-hidden="true">
-                  <span style={{ width: `${Math.max(2, (d.quota_credit / biggest) * 100)}%` }} />
-                </span>
-                <span className="cw-r-num">
-                  {fmtCredit(plan, d.quota_credit)} <em>{(share * 100).toFixed(1)}% of goal</em>
-                </span>
-              </span>
-              <span className="cw-r-disc" title={per || undefined}>
-                {d.kind === 'upsell' ? <span className="is-dim">No quote</span> : `${Math.round(avg)}% off`}
-                {lost >= 0.005 && <em className="is-red">−{fmtMoney(lost)}</em>}
-              </span>
-              <span className="cw-r-earned">{fmtMoney(earnedNow(bar.plan, d, bar.lift))}</span>
-              <span className="cd-actions">
-                {onEdit && (
-                  <button type="button" className="cd-act is-edit" aria-label={`Change ${name}`} onClick={() => onEdit(d)}>
-                    Edit
-                  </button>
-                )}
-                {onUnbook && (
-                  <button
-                    type="button"
-                    className="cd-act"
-                    aria-label={`Unbook ${name}: back to your open quotes`}
-                    title="Back to your open quotes"
-                    disabled={busy?.id === d.id}
-                    onClick={() => void run(d.id, 'unbook', () => onUnbook(d))}
-                  >
-                    {busy?.id === d.id && busy.act === 'unbook' ? 'Unbooking…' : 'Unbook'}
-                  </button>
-                )}
-                <button type="button" className="cd-act" aria-label={`Delete ${name}`} disabled={busy?.id === d.id} onClick={() => void run(d.id, 'delete', () => onDelete(d.id))}>
-                  {busy?.id === d.id && busy.act === 'delete' ? 'Deleting…' : 'Delete'}
-                </button>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="cw-scroll">
+        <table className="cw-table">
+          <thead>
+            <tr className="cw-grp">
+              <th colSpan={2} scope="colgroup" aria-label="The deal" />
+              <th colSpan={lines.length} scope="colgroup" className="cw-grp-h">
+                Discount given · commission it cost
+              </th>
+              <th colSpan={3} scope="colgroup" aria-label="What it came to" />
+            </tr>
+            <tr>
+              <th scope="col">Deal</th>
+              <th scope="col">Booked</th>
+              {lines.map((l) => (
+                <th key={l} scope="col" className="cw-num">
+                  {word[l]}
+                </th>
+              ))}
+              <th scope="col" className="cw-num">
+                Left on the table
+              </th>
+              <th scope="col" className="cw-num">
+                Earned
+              </th>
+              <th scope="col">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((d) => {
+              const share = d.quota_credit / Math.max(bar.goal, 1);
+              const name = d.name || `Deal from ${fmtDate(d.created_at)}`;
+              const off = offByLine(plan, d);
+              const lostBy = lostNow(bar.plan, d, bar.lift);
+              const lost = LINES.reduce((n, l) => n + lostBy[l], 0);
+              return (
+                <tr key={d.id}>
+                  <th scope="row" className="cw-r-name">
+                    {d.name || <span className="is-dim">Unnamed</span>}
+                    {d.kind === 'upsell' && <span className="t-kind">Upsell</span>}
+                    <span className="cw-r-date">{fmtDay(d.created_at, timeZone)}</span>
+                  </th>
+                  <td data-label="Booked" className="cw-r-size">
+                    <span className="cw-bar" aria-hidden="true">
+                      <span style={{ width: `${Math.max(2, (d.quota_credit / biggest) * 100)}%` }} />
+                    </span>
+                    <span className="cw-r-num">
+                      {fmtCredit(plan, d.quota_credit)} <em>{(share * 100).toFixed(1)}% of goal</em>
+                    </span>
+                  </td>
+                  {d.kind === 'upsell' ? (
+                    <td colSpan={lines.length} data-label="Discount" className="cw-none">
+                      <span className="is-dim">No quote, so no discount to measure</span>
+                    </td>
+                  ) : (
+                    lines.map((l) => {
+                      const o = off[l];
+                      if (!(o.list > 0)) {
+                        return (
+                          <td key={l} data-label={word[l]} className="cw-num cw-none">
+                            <span className="is-dim">None sold</span>
+                          </td>
+                        );
+                      }
+                      const pct = (o.off / o.list) * 100;
+                      const over = targets[l] !== undefined && pct > (targets[l] as number) + 0.05;
+                      return (
+                        <td key={l} data-label={word[l]} className="cw-num">
+                          <span className={`cw-pct${over ? ' is-over' : ''}`} title={over ? `Over your ${targets[l]}% ceiling` : undefined}>
+                            {Math.round(pct)}% off
+                          </span>
+                          <em className={lostBy[l] >= 0.005 ? 'is-red' : undefined}>{lostBy[l] >= 0.005 ? `−${fmtMoney(lostBy[l])}` : '$0'}</em>
+                        </td>
+                      );
+                    })
+                  )}
+                  <td data-label="Left on the table" className="cw-num cw-lost">
+                    <b className={lost >= 0.005 ? 'is-red' : undefined}>{lost >= 0.005 ? `−${fmtMoney(lost)}` : '$0'}</b>
+                  </td>
+                  <td data-label="Earned" className="cw-num cw-r-earned">
+                    {fmtMoney(earnedNow(bar.plan, d, bar.lift))}
+                  </td>
+                  <td className="cw-act">
+                    <span className="cd-actions">
+                      {onEdit && (
+                        <button type="button" className="cd-act is-edit" aria-label={`Change ${name}`} onClick={() => onEdit(d)}>
+                          Edit
+                        </button>
+                      )}
+                      {onUnbook && (
+                        <button
+                          type="button"
+                          className="cd-act"
+                          aria-label={`Unbook ${name}: back to your open quotes`}
+                          title="Back to your open quotes"
+                          disabled={busy?.id === d.id}
+                          onClick={() => void run(d.id, 'unbook', () => onUnbook(d))}
+                        >
+                          {busy?.id === d.id && busy.act === 'unbook' ? 'Unbooking…' : 'Unbook'}
+                        </button>
+                      )}
+                      <button type="button" className="cd-act" aria-label={`Delete ${name}`} disabled={busy?.id === d.id} onClick={() => void run(d.id, 'delete', () => onDelete(d.id))}>
+                        {busy?.id === d.id && busy.act === 'delete' ? 'Deleting…' : 'Delete'}
+                      </button>
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">{bar.name} total</th>
+              <td data-label="Booked" className="cw-r-size">
+                <span className="cw-r-num">{fmtCredit(plan, rows.reduce((n, d) => n + d.quota_credit, 0))}</span>
+              </td>
+              {lines.map((l) => {
+                const t = sum.lines[l];
+                return (
+                  <td key={l} data-label={word[l]} className="cw-num">
+                    {t ? (
+                      <>
+                        <span className="cw-pct">{Math.round(t.avg)}% avg</span>
+                        <em className={t.cost >= 0.005 ? 'is-red' : undefined}>{t.cost >= 0.005 ? `−${fmtMoney(t.cost)}` : '$0'}</em>
+                      </>
+                    ) : (
+                      <span className="is-dim">None sold</span>
+                    )}
+                  </td>
+                );
+              })}
+              <td data-label="Left on the table" className="cw-num cw-lost">
+                <b className={lostTotal >= 0.005 ? 'is-red' : undefined}>{lostTotal >= 0.005 ? `−${fmtMoney(lostTotal)}` : '$0'}</b>
+              </td>
+              <td data-label="Earned" className="cw-num cw-r-earned">
+                {fmtMoney(earnedTotal)}
+              </td>
+              <td />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      {!anyTarget && lostTotal >= 0.005 && (
+        <p className="cw-hint">Set a discount ceiling for each line under the Discounts view and any deal that breaks it is flagged here.</p>
+      )}
       {error && (
         <p className="history-error" role="alert">
           {error}
