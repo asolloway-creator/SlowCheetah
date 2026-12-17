@@ -140,18 +140,32 @@ export function pipeNeed(open: number, toGo: number, wins: WinRate): Need {
  * The Quarterly Bonus, said only as far as it matters: locked in, within
  * reach of the next tier on what's open, or a quiet line when it isn't.
  */
-export type KickerLine = { tone: 'green' | 'plain' | 'muted'; label: string; figures: string };
+export type KickerLine = {
+  tone: 'green' | 'plain' | 'muted';
+  /** What the Quarterly Bonus pays at the tier already booked, in dollars. */
+  earned: string;
+  /** The next tier's payout and what it takes to get there, when there is one. */
+  next: { pays: string | null; figures: string } | null;
+};
 
 export function kickerLine(plan: CompPlan, qtd: QuarterToDate | null, units: UnitHealth[], today: string): KickerLine | null {
   if (!plan.quarterly_kicker || !qtd) return null;
   const k = quarterlyKickerSummary(plan, qtd);
   if (!k) return null;
-  const label = k.nextTier ? 'Next Quarterly Bonus tier' : 'Quarterly Bonus';
-  if (!k.nextTier) return { tone: 'green', label, figures: k.tier ? 'Top tier locked in' : 'Reached' };
+  const earned = usd(k.bumpValue);
+  if (!k.nextTier) return { tone: 'green', earned, next: null };
   const [ty, tm] = today.split('-').map(Number);
   const quarterEnd = new Date(Date.UTC(ty, Math.floor((tm - 1) / 3) * 3 + 3, 1)).toISOString().slice(0, 10);
   const open = units.filter((u) => !u.unit.closeDate || u.unit.closeDate < quarterEnd).reduce((n, u) => n + u.arr, 0);
   const cover = coverage(open, k.toNextTierArr);
-  if (cover === null) return { tone: 'green', label, figures: 'Reached' };
-  return { tone: cover >= 1 ? 'plain' : 'muted', label, figures: `${fmtRev(plan, open)} open · ${fmtRev(plan, k.toNextTierArr)} to go` };
+  // A percent-of-commission tier pays what the quarter's commission ends up
+  // being, which isn't known yet: only a fixed amount is stated.
+  const amount = k.nextTier.amount;
+  const pays = typeof amount === 'number' && amount > 0 ? usd(amount) : null;
+  if (cover === null) return { tone: 'green', earned, next: null };
+  return {
+    tone: cover >= 1 ? 'plain' : 'muted',
+    earned,
+    next: { pays, figures: `${fmtRev(plan, open)} open · ${fmtRev(plan, k.toNextTierArr)} to go` },
+  };
 }

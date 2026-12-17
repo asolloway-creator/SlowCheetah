@@ -133,10 +133,18 @@ export default function ForecastCard({
             <NeedText plan={plan} name={name} need={need} />
           </p>
           {kicker && (
-            <p className={`fc-kick is-${kicker.tone}`}>
-              <span>{kicker.label}</span>
-              <b>{kicker.figures}</b>
-            </p>
+            <div className={`fc-kick is-${kicker.tone}`}>
+              <p className="fc-kick-top">
+                <span>Quarterly Bonus</span>
+                <b className={`fc-kick-earn${kicker.earned === "$0" ? " is-zero" : ""}`}>{kicker.earned} earned</b>
+              </p>
+              {kicker.next && (
+                <p className="fc-kick-next">
+                  <span>{kicker.next.pays ? `Next tier pays ${kicker.next.pays}` : 'Next tier'}</span>
+                  <b>{kicker.next.figures}</b>
+                </p>
+              )}
+            </div>
           )}
         </section>
       </div>
