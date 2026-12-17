@@ -10,6 +10,36 @@ export type Targets = Partial<Record<Line, number>>;
 
 export const LINES: Line[] = ['software', 'services', 'hardware'];
 
+/** What the rep usually gives, per line: the average discount in percent. */
+export type Usual = Partial<Record<Line, number>>;
+
+/**
+ * The rep's habit: each line's average discount (by dollars) over the
+ * booked deals of the last `days` days, as the thing to measure the next
+ * quote against when they haven't set a ceiling of their own. A line needs
+ * `min` deals that sold it, or the average is only a guess.
+ */
+export function usualDiscounts(plan: CompPlan, deals: DealRow[], today: string, days = 90, min = 3): Usual {
+  const [y, m, d] = today.split('-').map(Number);
+  const cutoff = new Date(Date.UTC(y, m - 1, d - days)).toISOString().slice(0, 10);
+  const out: Usual = {};
+  for (const line of LINES) {
+    let list = 0;
+    let off = 0;
+    let n = 0;
+    for (const deal of deals) {
+      if (deal.kind === 'upsell' || deal.created_at.slice(0, 10) < cutoff) continue;
+      const o = offByLine(plan, deal)[line];
+      if (!(o.list > 0)) continue;
+      list += o.list;
+      off += o.off;
+      n += 1;
+    }
+    if (n >= min && list > 0) out[line] = Math.round((off / list) * 100);
+  }
+  return out;
+}
+
 /** Targets as stored (comp_plans.targets), cleaned. Anything odd is dropped. */
 export function parseTargets(v: unknown): Targets {
   const out: Targets = {};

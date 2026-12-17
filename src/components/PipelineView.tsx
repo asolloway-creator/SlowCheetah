@@ -8,7 +8,8 @@ import { unitHealth, winRate, type UnitHealth } from '@/lib/health';
 import { suggestOffer, type OfferSuggestion } from '@/lib/offers';
 import { attainment, barDomain, ladder, stepMarks } from '@/lib/quota';
 import { daysBetween, nextPeriodStart, previousPeriod } from '@/lib/rollover';
-import type { Targets } from '@/components/discounts';
+import type { Line, Targets, Usual } from '@/components/discounts';
+import { costOf } from '@/components/opening';
 import PipelineTable, { type PipelineRow } from '@/components/PipelineTable';
 import ForecastCard, { type Scenario } from '@/components/Forecast';
 import { costOfLosing, kickerLine, moves as forecastMoves, pipeNeed } from '@/lib/forecast';
@@ -36,6 +37,7 @@ export default function PipelineView({
   lost,
   calendar,
   targets = {},
+  usual = {},
   onForecast,
   onCloseDate,
   onLose,
@@ -54,6 +56,8 @@ export default function PipelineView({
   calendar: { today: string; periodStart: string; quarterDaysLeft: number };
   /** The rep's own discount targets: an offer never goes past them. */
   targets?: Targets;
+  /** What the rep usually gives per line: a quote past it is flagged in its row. */
+  usual?: Usual;
   onForecast?: (ids: string[], forecast: Forecast | null) => Promise<{ error?: string }>;
   onCloseDate?: (ids: string[], date: string | null) => Promise<{ error?: string }>;
   onLose?: (ids: string[], reason: LostReason | null, note?: string | null, checkBackOn?: string | null) => Promise<{ error?: string }>;
@@ -122,6 +126,31 @@ export default function PipelineView({
     return suggestOffer(plan, ptd, qtd, u.quotes[0].deal, others, targets);
   };
 
+  // The line a decision's discount runs furthest past what the rep usually
+  // gives, by what those points cost: the one worth another look.
+  const KEYS: [Line, 'subscriptionDiscountPct' | 'oneTimeDiscountPct' | 'hardwareDiscountPct'][] = [
+    ['software', 'subscriptionDiscountPct'],
+    ['services', 'oneTimeDiscountPct'],
+    ['hardware', 'hardwareDiscountPct'],
+  ];
+  function habitOf(ds: DealInput[]): PipelineRow['habit'] {
+    let best: PipelineRow['habit'] = null;
+    for (const [line, key] of KEYS) {
+      const u = usual[line];
+      if (u === undefined) continue;
+      let extra = 0;
+      let pct = 0;
+      for (const d of ds) {
+        const v = d[key] ?? 0;
+        if (v - u < 2) continue;
+        extra += Math.max(0, costOf(plan, d, ptd, key) - costOf(plan, { ...d, [key]: u }, ptd, key));
+        pct = Math.max(pct, v);
+      }
+      if (extra >= 1 && (!best || extra > best.extra)) best = { line, pct, usual: u, extra };
+    }
+    return best;
+  }
+
   const rows: PipelineRow[] = health.map((h) => {
     const u = h.unit;
     // This decision on its own, against where the period stands now.
@@ -137,6 +166,7 @@ export default function PipelineView({
       carriedFrom: isCarried(u) ? prevName : null,
       was: was ? callLabel(plan.period, was) : null,
       step: stepOf.get(u.key),
+      habit: habitOf(u.quotes.map((q) => q.deal)),
       order: stepOf.has(u.key) ? lad.steps.findIndex((s) => s.key === u.key) + 1 : null,
       suggestion: offerFor(u),
     };

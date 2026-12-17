@@ -9,7 +9,7 @@ import DiscountField, { type DiscountMode } from '@/components/DiscountField';
 import Segmented from '@/components/Segmented';
 import DiscountSlider from '@/components/DiscountSlider';
 import { costOf, hardwareCopy, oneTimeCopy } from '@/components/opening';
-import type { Line, Targets } from '@/components/discounts';
+import type { Line, Targets, Usual } from '@/components/discounts';
 
 type Setter = <K extends keyof DealInput>(k: K, v: DealInput[K]) => void;
 
@@ -24,6 +24,7 @@ export default function DealForm({
   footer,
   compact = false,
   targets,
+  usual,
   name,
   onName,
   nameFoot,
@@ -38,6 +39,9 @@ export default function DealForm({
   /** The rep's own discount targets: shown on each Discount field, and
    *  flagged, with what the extra points cost, when a discount goes past. */
   targets?: Targets;
+  /** What the rep usually gives on each line (their last 90 days), the
+   *  yardstick when a discount isn't past a target or limit of theirs. */
+  usual?: Usual;
   /** The deal's name, typed first (the workspace). */
   name?: string;
   onName?: (v: string) => void;
@@ -78,14 +82,24 @@ export default function DealForm({
     const lim = plan.limits?.[line];
     const t = lim !== undefined && v > lim + 1e-9 ? lim : targets?.[line];
     const kind: 'limit' | 'target' = lim !== undefined && v > lim + 1e-9 ? 'limit' : 'target';
-    if (t === undefined || !(v > t + 1e-9)) return null;
-    const extra = Math.max(0, costOf(plan, deal, ptd, key) - costOf(plan, { ...deal, [key]: t }, ptd, key));
-    return { kind, t, pts: Math.round((v - t) * 10) / 10, extra };
+    if (t !== undefined && v > t + 1e-9) {
+      const extra = Math.max(0, costOf(plan, deal, ptd, key) - costOf(plan, { ...deal, [key]: t }, ptd, key));
+      return { kind, t, pts: Math.round((v - t) * 10) / 10, extra };
+    }
+    // Inside every ceiling of their own (or without one): against their habit.
+    const u = usual?.[line];
+    if (u === undefined || v <= 0) return null;
+    const pts = Math.round((v - u) * 10) / 10;
+    if (Math.abs(pts) < 1) return null;
+    return { kind: 'usual' as const, t: u, pts, extra: costOf(plan, deal, ptd, key) - costOf(plan, { ...deal, [key]: u }, ptd, key) };
   };
   const targetHead = (line: Line) => {
     const t = targets?.[line];
     const lim = plan.limits?.[line];
-    if (t === undefined && lim === undefined) return undefined;
+    if (t === undefined && lim === undefined) {
+      const u = usual?.[line];
+      return u === undefined ? undefined : <span className="field-target">Your usual {fmtPctShort(u)}</span>;
+    }
     // One label: whichever binds first. A limit at or under the target is
     // the real ceiling; above it, the target is.
     const showLimit = lim !== undefined && (t === undefined || lim <= t);
@@ -95,15 +109,33 @@ export default function DealForm({
       </span>
     );
   };
-  const overNote = (o: { kind: 'limit' | 'target'; t: number; pts: number; extra: number } | null) =>
-    o &&
-    (o.kind === 'limit' ? (
+  type Over = { kind: 'limit' | 'target' | 'usual'; t: number; pts: number; extra: number };
+  const overNote = (o: Over | null) => {
+    if (!o) return null;
+    if (o.kind === 'limit') {
+      return (
+        <span className="deal-over">
+          {o.t === 0 ? 'Your company doesn’t allow a discount here' : `Past your company’s ${fmtPctShort(o.t)} limit`}: this one needs approval.
+        </span>
+      );
+    }
+    const pts = parseFloat(Math.abs(o.pts).toFixed(1));
+    if (o.kind === 'usual' && o.pts < 0) {
+      return (
+        <span className="deal-under">
+          {pts} {pts === 1 ? 'point' : 'points'} under your usual {fmtPctShort(o.t)}
+          {o.extra <= -0.005 && (
+            <>
+              : you keep <span className="is-green">{fmtMoney(-o.extra)}</span> more than you usually do
+            </>
+          )}
+          .
+        </span>
+      );
+    }
+    return (
       <span className="deal-over">
-        {o.t === 0 ? 'Your company doesn’t allow a discount here' : `Past your company’s ${fmtPctShort(o.t)} limit`}: this one needs approval.
-      </span>
-    ) : (
-      <span className="deal-over">
-        {parseFloat(o.pts.toFixed(1))} {o.pts === 1 ? 'point' : 'points'} over your {fmtPctShort(o.t)} target
+        {pts} {pts === 1 ? 'point' : 'points'} over your {o.kind === 'usual' ? `usual ${fmtPctShort(o.t)}` : `${fmtPctShort(o.t)} target`}
         {o.extra >= 0.005 && (
           <>
             : those points cost you <span className="is-red">{fmtMoney(o.extra)}</span>
@@ -111,7 +143,8 @@ export default function DealForm({
         )}
         .
       </span>
-    ));
+    );
+  };
   const subOver = over('subscriptionDiscountPct', 'software');
   const otOver = over('oneTimeDiscountPct', 'services');
   const hwOver = over('hardwareDiscountPct', 'hardware');
@@ -186,7 +219,7 @@ export default function DealForm({
               {nameFoot}
             </div>
           )}
-          <div className={`deal-row${subOver ? ' is-over' : ''}`}>
+          <div className={`deal-row${subOver && !(subOver.kind === 'usual' && subOver.pts < 0) ? ' is-over' : ''}`}>
             <NumField
               id="sub"
               label="Subscription"
@@ -219,7 +252,7 @@ export default function DealForm({
             />
             {subOver && <p className="field-note deal-row-note">{overNote(subOver)}</p>}
           </div>
-          <div className={`deal-row${otOver ? ' is-over' : ''}`}>
+          <div className={`deal-row${otOver && !(otOver.kind === 'usual' && otOver.pts < 0) ? ' is-over' : ''}`}>
             <NumField
               id="ot"
               label={otName}
@@ -242,7 +275,7 @@ export default function DealForm({
             {otOver && <p className="field-note deal-row-note">{overNote(otOver)}</p>}
           </div>
           {hw && (
-            <div className={`deal-row${hwOver ? ' is-over' : ''}`}>
+            <div className={`deal-row${hwOver && !(hwOver.kind === 'usual' && hwOver.pts < 0) ? ' is-over' : ''}`}>
               <NumField
                 id="hw"
                 label="Equipment"

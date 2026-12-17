@@ -1785,6 +1785,12 @@ main.app { padding-bottom: 56px; }
 .field-target { font: 500 11.5px/1 var(--ui); color: var(--ink-3); white-space: nowrap; }
 .deal-row.is-over > .field:nth-child(2) .field-input { box-shadow: inset 0 0 0 1.5px #E3A08F; background: #FFF9F7; }
 .deal-over { display: block; margin-top: 2px; color: var(--red-ink); }
+.slider-habit { margin: 8px 0 0; font: 500 13px/1.4 var(--ui); color: var(--ink-2); }
+.slider-habit b { font-weight: 700; }
+.slider-habit.is-over b { color: var(--red); }
+.slider-habit.is-under b { color: var(--green); }
+.deal-under { display: block; margin-top: 2px; color: var(--ink-2); }
+.deal-under .is-green { color: var(--green); font-weight: 650; }
 
 /* Commission this month: earned and left on the table at the same weight,
    with the split between them as one bar. */
@@ -2279,6 +2285,8 @@ main.app { padding-bottom: 56px; }
 .pt-sort:focus-visible { outline: none; box-shadow: var(--ring); }
 .pt-sort span { display: inline-block; width: 10px; }
 .pt-name { font-weight: 650; min-width: 170px; }
+.pt-sub.pt-habit { color: var(--red-ink); }
+.pt-habit b { font-weight: 650; }
 .pt-sub { display: block; margin-top: 1px; font: 500 12px/1.3 var(--ui); color: var(--ink-3); }
 .pt-calls .co-call { height: 26px; padding: 0 8px; font-size: 12px; }
 .pt-date { height: 32px; padding: 0 2px 0 6px; }

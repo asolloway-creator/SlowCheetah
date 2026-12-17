@@ -31,7 +31,7 @@ import QuotesRail, { quoteLabel } from '@/components/QuotesRail';
 import AccountPicker, { type AccountChoice } from '@/components/AccountPicker';
 import { track, trackOnce, type TrackContext } from '@/lib/track';
 import type { DealRow, LostQuote } from '@/lib/queries';
-import type { Targets } from '@/components/discounts';
+import type { Targets, Usual } from '@/components/discounts';
 import {
   EMPTY,
   SAMPLE,
@@ -147,6 +147,7 @@ export default function DealStage({
   calendar,
   lastPtd = null,
   targets,
+  usual,
   quotes = [],
   onSaveQuote,
   onDeleteQuote,
@@ -180,6 +181,8 @@ export default function DealStage({
   lastPtd?: PeriodToDate | null;
   /** The rep's own discount targets, shown where each discount is typed. */
   targets?: Targets;
+  /** What the rep usually gives per line, from their booked deals. */
+  usual?: Usual;
   initialDeal?: DealInput;
   /** Top-left content beside the result card. Defaults to a page title. */
   intro?: ReactNode;
@@ -401,6 +404,11 @@ export default function DealStage({
   const noun = periodNoun(plan);
   const empty = isEmpty(deal);
   const subCost = costOf(plan, deal, ptd, 'subscriptionDiscountPct');
+  // Against the rep's habit, as they drag: the number to beat is their own.
+  const usualSub = usual?.software;
+  const habitPts = usualSub === undefined ? 0 : Math.round((deal.subscriptionDiscountPct - usualSub) * 10) / 10;
+  const habitCost =
+    usualSub === undefined || Math.abs(habitPts) < 1 ? 0 : subCost - costOf(plan, { ...deal, subscriptionDiscountPct: usualSub }, ptd, 'subscriptionDiscountPct');
   // Anything red on screen — money left on the table without crossing, the
   // accelerator blocked, or a kicker tier lost. The book nudge reads as "go
   // ahead, click this", exactly wrong while the page says this costs you.
@@ -962,7 +970,20 @@ export default function DealStage({
         // on the table": the same figure here would only repeat it.
         // In the workspace, the card leads with what the discounts left on
         // the table: the slider doesn't repeat it.
-        (o.atStake > 0 || showcase) && !empty && !app ? (
+        app && !empty && usualSub !== undefined && Math.abs(habitPts) >= 1 && Math.abs(habitCost) >= 0.005 ? (
+          <p className={`slider-habit ${habitPts > 0 ? 'is-over' : 'is-under'}`}>
+            Your usual is {fmtPctShort(usualSub)}.{' '}
+            {habitPts > 0 ? (
+              <>
+                {parseFloat(habitPts.toFixed(1))} points over it costs <b>{fmtMoney(habitCost)}</b> more.
+              </>
+            ) : (
+              <>
+                {parseFloat((-habitPts).toFixed(1))} points under it keeps <b>{fmtMoney(-habitCost)}</b> more.
+              </>
+            )}
+          </p>
+        ) : (o.atStake > 0 || showcase) && !empty && !app ? (
           <p className={`slider-cost${o.atStake > 0 ? '' : ' is-zero'}`} aria-hidden={o.atStake > 0 ? undefined : true}>
             {showcase ? 'Costs you' : 'This deal’s discounts cost you'}{' '}
             <b>
@@ -1359,6 +1380,7 @@ export default function DealStage({
                 set={set}
                 compact={app}
                 targets={targets}
+                usual={usual}
                 name={app ? bookName : undefined}
                 nameFoot={app ? accountLine : undefined}
                 onName={

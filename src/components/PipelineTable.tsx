@@ -18,6 +18,7 @@ const CALLS: { key: Forecast; label: string }[] = [
   { key: 'stretch', label: 'Stretch' },
   { key: 'next', label: 'Next' },
 ];
+const LINE_WORD = { software: 'Subscription', services: 'Services', hardware: 'Equipment' } as const;
 const CALL_ORDER: Record<string, number> = { commit: 0, stretch: 1, next: 2 };
 const DESC_FIRST: Key[] = ['size', 'pay', 'quota', 'age', 'idle'];
 
@@ -38,6 +39,8 @@ export type PipelineRow = {
   step: LadderStep | undefined;
   /** Where it closes in the stack: 1 is first. Null when it isn't stacked (next period). */
   order: number | null;
+  /** The discount on it that runs furthest past what the rep usually gives, and what those points cost. */
+  habit: { line: 'software' | 'services' | 'hardware'; pct: number; usual: number; extra: number } | null;
   /** What a sign-by offer on it could be. */
   suggestion: OfferSuggestion | null;
 };
@@ -208,6 +211,11 @@ export default function PipelineTable({
                       </Link>
                       {r.must && <span className="co-must">Must close</span>}
                       {r.carriedFrom && <span className="co-carried">From {r.carriedFrom}</span>}
+                      {r.habit && (
+                        <span className="pt-sub pt-habit" title={`Your usual ${LINE_WORD[r.habit.line]} discount is ${r.habit.usual}%`}>
+                          {LINE_WORD[r.habit.line]} {Math.round(r.habit.pct)}% off, {Math.round(r.habit.pct - r.habit.usual)} points over your usual: <b>{fmtMoney(r.habit.extra)}</b>
+                        </span>
+                      )}
                       {group && <span className="pt-sub">{u.quotes.length} deals, one decision</span>}
                       {u.mixed && <span className="pt-sub">its deals had different calls, the most cautious is used</span>}
                       {u.pushes > 0 && <span className="pt-sub">pushed {u.pushes === 1 ? 'once' : u.pushes === 2 ? 'twice' : `${u.pushes} times`}</span>}
