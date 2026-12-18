@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import type { CompPlan, DealInput, PeriodToDate } from '@/lib/calc';
 import { sellsEquipment } from '@/lib/calc';
-import { fmt, fmtMoney, fmtPctShort, fmtRatePct, revWord, toRev } from '@/lib/format';
+import { fmt, fmtMoney, fmtRatePct, revWord, toRev } from '@/lib/format';
 import TweenedMoney from '@/components/TweenedMoney';
 import KickerOutcome from '@/components/KickerOutcome';
 import QuotaStanding from '@/components/QuotaStanding';
@@ -115,7 +115,7 @@ export default function DealResult({
       {change && (
         <p className={`dr-change is-${change.delta < 0 ? 'down' : 'up'}`} aria-live="polite">
           <span>
-            {change.label} {fmtPctShort(change.from)} to {fmtPctShort(change.to)}
+            {change.label} {fmtRatePct(change.from)} to {fmtRatePct(change.to)}
           </span>
           <b>
             {change.delta < 0 ? '−' : '+'}

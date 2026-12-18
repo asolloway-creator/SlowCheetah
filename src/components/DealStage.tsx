@@ -16,7 +16,7 @@ import {
   type QuarterToDate,
   type Quote,
 } from '@/lib/calc';
-import { fmt, fmtCredit, fmtMoney, fmtPctShort, periodNoun, revUnit, revWord, toRev } from '@/lib/format';
+import { fmt, fmtCredit, fmtMoney, fmtRatePct, periodNoun, revUnit, revWord, toRev } from '@/lib/format';
 import QuotaLine from '@/components/QuotaLine';
 import { closeWith } from '@/lib/closeout';
 import DealForm from '@/components/DealForm';
@@ -65,13 +65,13 @@ function Narration({ beat, crossed, s }: { beat: Beat; crossed: boolean; s: Show
   let line: ReactNode;
   if (beat === 'ready') line = 'A prospect wants a discount.';
   else if (beat === 'ask')
-    line = crossed ? <>Past {fmtPctShort(s.line)}, your Quarterly&nbsp;Bonus is gone.</> : <>Prospect asks for {fmtPctShort(s.ask)} off.</>;
+    line = crossed ? <>Past {fmtRatePct(s.line)}, your Quarterly&nbsp;Bonus is gone.</> : <>Prospect asks for {fmtRatePct(s.ask)} off.</>;
   else if (beat === 'hold') line = 'IOI shows you where to stop.';
   else {
     line = (
       <>
-        At {fmtPctShort(s.ask)}, you lose a <span className="is-red">{fmt(s.lost)}</span> Quarterly&nbsp;Bonus. At{' '}
-        {fmtPctShort(s.hold)}, you keep it.
+        At {fmtRatePct(s.ask)}, you lose a <span className="is-red">{fmt(s.lost)}</span> Quarterly&nbsp;Bonus. At{' '}
+        {fmtRatePct(s.hold)}, you keep it.
       </>
     );
   }
@@ -974,7 +974,7 @@ export default function DealStage({
         trackOnce('slider_drag', ctx);
       }}
       costsYou={subCost}
-      valueText={`${fmtPctShort(deal.subscriptionDiscountPct)} off${subCost > 0 ? `, costs you ${fmtMoney(subCost)}` : ''}${xCopy?.tone === 'red' ? `. ${xCopy.label}` : ''}`}
+      valueText={`${fmtRatePct(deal.subscriptionDiscountPct)} off${subCost > 0 ? `, costs you ${fmtMoney(subCost)}` : ''}${xCopy?.tone === 'red' ? `. ${xCopy.label}` : ''}`}
       caption={
         !showcase || show.beat === 'free'
           ? app

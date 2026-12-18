@@ -706,7 +706,7 @@ export function sliderCaption(deal: DealInput, r: CalcResult): string {
 export function appSliderCaption(deal: DealInput, r: CalcResult): string {
   const d = deal.subscriptionDiscountPct;
   if (d <= 0) return 'Full price. Drag to see what it costs.';
-  return `${fmtPctShort(d)} off the subscription = ${fmtMoney((r.subMrrList * d) / 100)} a month off.`;
+  return `${fmtRatePct(d)} off the subscription = ${fmtMoney((r.subMrrList * d) / 100)} a month off.`;
 }
 
 /** One line under the services field. */

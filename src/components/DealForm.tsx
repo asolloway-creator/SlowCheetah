@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { periodLabel, sellsEquipment, type CompPlan, type DealInput, type PeriodToDate } from '@/lib/calc';
-import { fmtMoney, fmtPctShort, planSentence } from '@/lib/format';
+import { fmtMoney, fmtRatePct, planSentence } from '@/lib/format';
 import NumField from '@/components/NumField';
 import DiscountField, { type DiscountMode } from '@/components/DiscountField';
 import Segmented from '@/components/Segmented';
@@ -60,13 +60,13 @@ export default function DealForm({
   const derived =
     deal.subscription > 0
       ? acv
-        ? `${fmtMoney(listMonthly)} a month at list${d > 0 ? ` · ${fmtMoney(listMonthly * (1 - d / 100))} after ${fmtPctShort(d)} off` : ''}`
-        : `${fmtMoney(listAnnual)} a year at list${d > 0 ? ` · ${fmtMoney(listAnnual * (1 - d / 100))} after ${fmtPctShort(d)} off` : ''}`
+        ? `${fmtMoney(listMonthly)} a month at list${d > 0 ? ` · ${fmtMoney(listMonthly * (1 - d / 100))} after ${fmtRatePct(d)} off` : ''}`
+        : `${fmtMoney(listAnnual)} a year at list${d > 0 ? ` · ${fmtMoney(listAnnual * (1 - d / 100))} after ${fmtRatePct(d)} off` : ''}`
       : 'Per month or per year, whichever your quote says.';
 
   const otCost = costOf(plan, deal, ptd, 'oneTimeDiscountPct');
   const costText = (pct: number, cost: number) =>
-    `${fmtPctShort(pct)} off, ${cost > 0 ? `costs you ${fmtMoney(cost)}` : 'costs you nothing'}`;
+    `${fmtRatePct(pct)} off, ${cost > 0 ? `costs you ${fmtMoney(cost)}` : 'costs you nothing'}`;
   const hw = sellsEquipment(plan);
   const hwAmount = deal.hardware ?? 0;
   const hwOff = deal.hardwareDiscountPct ?? 0;
@@ -102,14 +102,14 @@ export default function DealForm({
     const lim = plan.limits?.[line];
     if (t === undefined && lim === undefined) {
       const u = usual?.[line];
-      return u === undefined ? undefined : <span className="field-target">Your usual {fmtPctShort(u)}</span>;
+      return u === undefined ? undefined : <span className="field-target">Your usual {fmtRatePct(u)}</span>;
     }
     // One label: whichever binds first. A limit at or under the target is
     // the real ceiling; above it, the target is.
     const showLimit = lim !== undefined && (t === undefined || lim <= t);
     return (
       <span className="field-target">
-        {showLimit ? (lim === 0 ? 'No discount allowed' : `Limit ${fmtPctShort(lim as number)}`) : `Target ${fmtPctShort(t as number)}`}
+        {showLimit ? (lim === 0 ? 'No discount allowed' : `Limit ${fmtRatePct(lim as number)}`) : `Target ${fmtRatePct(t as number)}`}
       </span>
     );
   };
@@ -119,7 +119,7 @@ export default function DealForm({
     if (o.kind === 'limit') {
       return (
         <span className="deal-over">
-          {o.t === 0 ? 'Your company doesn’t allow a discount here' : `Past your company’s ${fmtPctShort(o.t)} limit`}: this one needs approval.
+          {o.t === 0 ? 'Your company doesn’t allow a discount here' : `Past your company’s ${fmtRatePct(o.t)} limit`}: this one needs approval.
         </span>
       );
     }
@@ -127,7 +127,7 @@ export default function DealForm({
     if (o.kind === 'usual' && o.pts < 0) {
       return (
         <span className="deal-under">
-          {pts} {pts === 1 ? 'point' : 'points'} under your usual {fmtPctShort(o.t)}
+          {pts} {pts === 1 ? 'point' : 'points'} under your usual {fmtRatePct(o.t)}
           {o.extra <= -0.005 && (
             <>
               : you keep <span className="is-green">{fmtMoney(-o.extra)}</span> more than you usually do
@@ -139,7 +139,7 @@ export default function DealForm({
     }
     return (
       <span className="deal-over">
-        {pts} {pts === 1 ? 'point' : 'points'} over your {o.kind === 'usual' ? `usual ${fmtPctShort(o.t)}` : `${fmtPctShort(o.t)} target`}
+        {pts} {pts === 1 ? 'point' : 'points'} over your {o.kind === 'usual' ? `usual ${fmtRatePct(o.t)}` : `${fmtRatePct(o.t)} target`}
         {o.extra >= 0.005 && (
           <>
             : those points cost you <span className="is-red">{fmtMoney(o.extra)}</span>
@@ -426,7 +426,7 @@ export default function DealForm({
               <p className="field-note">
                 {hwCost > 0 ? (
                   <>
-                    {fmtPctShort(hwOff)} off hardware costs you <span className="is-red">{fmtMoney(hwCost)}</span>.
+                    {fmtRatePct(hwOff)} off hardware costs you <span className="is-red">{fmtMoney(hwCost)}</span>.
                   </>
                 ) : (
                   hardwareCopy(plan, deal, hwCost)
@@ -453,7 +453,7 @@ export default function DealForm({
           <p className="field-note">
             {otCost > 0 ? (
               <>
-                {fmtPctShort(deal.oneTimeDiscountPct)} off services costs you{' '}
+                {fmtRatePct(deal.oneTimeDiscountPct)} off services costs you{' '}
                 <span className="is-red">{fmtMoney(otCost)}</span>.
               </>
             ) : (

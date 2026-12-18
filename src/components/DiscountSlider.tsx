@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import { fmtPctShort } from '@/lib/format';
+import { fmtRatePct } from '@/lib/format';
 
 const easeOut = (p: number) => 1 - Math.pow(1 - p, 3);
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -159,7 +159,7 @@ export default function DiscountSlider({
     '--pct': String(value),
     ...(kx != null ? { '--kx': String(kx) } : {}),
   } as CSSProperties;
-  const shown = fmtPctShort(value);
+  const shown = fmtRatePct(value);
   const cls = [
     'slider',
     `slider-${size}`,
@@ -305,7 +305,7 @@ export default function DiscountSlider({
           ))}
           {kx != null && (
             <span className="slider-line-chip">
-              {words.chip} <b>{fmtPctShort(kx)}</b>
+              {words.chip} <b>{fmtRatePct(kx)}</b>
             </span>
           )}
         </div>
@@ -322,7 +322,7 @@ export default function DiscountSlider({
               animateTo(back);
             }}
           >
-            Undo: back to {fmtPctShort(jump.from)}
+            Undo: back to {fmtRatePct(jump.from)}
           </button>
         ) : holdAt !== null && value > holdAt && !disabled ? (
           <button
@@ -330,7 +330,7 @@ export default function DiscountSlider({
             className={`btn-text slider-prompt is-hold${hint ? ` is-${hint}` : ''}`}
             onClick={() => jumpTo(holdAt)}
           >
-            Hold the line at {fmtPctShort(holdAt)} &rarr;
+            Hold the line at {fmtRatePct(holdAt)} &rarr;
           </button>
         ) : (
           zeroPrompt &&
