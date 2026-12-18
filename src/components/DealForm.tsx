@@ -186,19 +186,26 @@ export default function DealForm({
     );
   };
   // What each setting costs, side by side, tap to set it: the whole curve, not the point.
-  const scale = (key: Key, id: string, label: string) => (
-    <div className="cs" role="group" aria-label={`What ${label} costs at each discount`}>
-      {[0, 50, 100].map((pct) => {
-        const c = costOf(plan, { ...deal, [key]: pct }, ptd, key);
-        return (
-          <button key={pct} type="button" className="cs-stop" aria-pressed={Math.round(deal[key] ?? 0) === pct} onClick={() => set(key, pct)}>
-            <span>{pct}%</span>
-            <b className={c >= 0.005 ? 'is-red' : undefined}>{c >= 0.005 ? `−${fmtMoney(c)}` : '$0'}</b>
-          </button>
-        );
-      })}
-    </div>
-  );
+  const scale = (key: Key, line: Line, label: string, stops: number[] = [0, 50, 100], usualAt?: number) => {
+    const targetAt = targets?.[line];
+    const all = [...new Set([...stops, ...(usualAt !== undefined ? [usualAt] : []), ...(targetAt !== undefined ? [targetAt] : [])])].sort((x, y) => x - y);
+    return (
+      <div className="cs" role="group" aria-label={`What ${label} costs at each discount`}>
+        {all.map((pct) => {
+          const c = costOf(plan, { ...deal, [key]: pct }, ptd, key);
+          return (
+            <button key={pct} type="button" className="cs-stop" aria-pressed={Math.round(deal[key] ?? 0) === pct} onClick={() => set(key, pct)}>
+              <span>
+                {pct}%
+                {pct === targetAt ? <em> your target</em> : pct === usualAt ? <em> your usual</em> : null}
+              </span>
+              <b className={c >= 0.005 ? 'is-red' : undefined}>{c >= 0.005 ? `−${fmtMoney(c)}` : '$0'}</b>
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
   const subOver = over('subscriptionDiscountPct', 'software');
   const otOver = over('oneTimeDiscountPct', 'services');
   const hwOver = over('hardwareDiscountPct', 'hardware');
@@ -307,6 +314,7 @@ export default function DealForm({
               onMode={(m) => setModes((x) => ({ ...x, software: m }))}
               target={targetHead('software')}
             />
+            {deal.subscription > 0 && scale('subscriptionDiscountPct', 'software', 'subscription', [0, 10, 20, 30], isReflex(stats?.software) ? undefined : usual?.software)}
             {subOver && <p className="field-note deal-row-note">{overNote(subOver)}</p>}
             {subReflex && <p className="field-note deal-row-note">{subReflex}</p>}
           </div>
@@ -330,7 +338,7 @@ export default function DealForm({
               onMode={(m) => setModes((x) => ({ ...x, services: m }))}
               target={targetHead('services')}
             />
-            {deal.oneTime > 0 && scale('oneTimeDiscountPct', 'otPct', 'services')}
+            {deal.oneTime > 0 && scale('oneTimeDiscountPct', 'services', 'services')}
             {otOver && <p className="field-note deal-row-note">{overNote(otOver)}</p>}
             {otReflex && <p className="field-note deal-row-note">{otReflex}</p>}
           </div>
@@ -355,7 +363,7 @@ export default function DealForm({
                 onMode={(m) => setModes((x) => ({ ...x, hardware: m }))}
                 target={targetHead('hardware')}
               />
-              {hwAmount > 0 && scale('hardwareDiscountPct', 'hwPct', 'equipment')}
+              {hwAmount > 0 && scale('hardwareDiscountPct', 'hardware', 'equipment')}
               {hwOver && <p className="field-note deal-row-note">{overNote(hwOver)}</p>}
               {hwReflex && <p className="field-note deal-row-note">{hwReflex}</p>}
             </div>

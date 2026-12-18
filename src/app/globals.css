@@ -1796,6 +1796,7 @@ main.app { padding-bottom: 56px; }
 .dr-change-was { color: var(--ink-3); }
 .cs { display: flex; gap: 6px; margin-top: 8px; }
 .cs-stop { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--white); font: 500 12px/1.25 var(--ui); color: var(--ink-3); cursor: pointer; font-variant-numeric: tabular-nums; }
+.cs-stop em { font-style: normal; font-size: 11px; color: var(--ink-3); }
 .cs-stop b { font: 650 13px/1.2 var(--ui); color: var(--ink); }
 .cs-stop b.is-red { color: var(--red); }
 .cs-stop:hover { border-color: var(--ink-3); }
