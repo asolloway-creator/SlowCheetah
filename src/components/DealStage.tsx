@@ -31,7 +31,7 @@ import QuotesRail, { quoteLabel } from '@/components/QuotesRail';
 import AccountPicker, { type AccountChoice } from '@/components/AccountPicker';
 import { track, trackOnce, type TrackContext } from '@/lib/track';
 import type { DealRow, LostQuote } from '@/lib/queries';
-import { isReflex, type LineStats, type Targets, type Usual } from '@/components/discounts';
+import { type LineStats, type Targets, type Usual } from '@/components/discounts';
 import {
   EMPTY,
   SAMPLE,
@@ -413,10 +413,6 @@ export default function DealStage({
   const empty = isEmpty(deal);
   const subCost = costOf(plan, deal, ptd, 'subscriptionDiscountPct');
   // Against the rep's habit, as they drag: the number to beat is their own.
-  const usualSub = isReflex(stats?.software) ? undefined : usual?.software;
-  const habitPts = usualSub === undefined ? 0 : Math.round((deal.subscriptionDiscountPct - usualSub) * 10) / 10;
-  const habitCost =
-    usualSub === undefined || Math.abs(habitPts) < 1 ? 0 : subCost - costOf(plan, { ...deal, subscriptionDiscountPct: usualSub }, ptd, 'subscriptionDiscountPct');
   // Anything red on screen — money left on the table without crossing, the
   // accelerator blocked, or a kicker tier lost. The book nudge reads as "go
   // ahead, click this", exactly wrong while the page says this costs you.
@@ -995,20 +991,7 @@ export default function DealStage({
         // on the table": the same figure here would only repeat it.
         // In the workspace, the card leads with what the discounts left on
         // the table: the slider doesn't repeat it.
-        app && !empty && usualSub !== undefined && Math.abs(habitPts) >= 1 && Math.abs(habitCost) >= 0.005 ? (
-          <p className={`slider-habit ${habitPts > 0 ? 'is-over' : 'is-under'}`}>
-            Your usual is {fmtPctShort(usualSub)}.{' '}
-            {habitPts > 0 ? (
-              <>
-                {parseFloat(habitPts.toFixed(1))} points over it costs <b>{fmtMoney(habitCost)}</b> more.
-              </>
-            ) : (
-              <>
-                {parseFloat((-habitPts).toFixed(1))} points under it keeps <b>{fmtMoney(-habitCost)}</b> more.
-              </>
-            )}
-          </p>
-        ) : (o.atStake > 0 || showcase) && !empty && !app ? (
+        (o.atStake > 0 || showcase) && !empty && !app ? (
           <p className={`slider-cost${o.atStake > 0 ? '' : ' is-zero'}`} aria-hidden={o.atStake > 0 ? undefined : true}>
             {showcase ? 'Costs you' : 'This deal’s discounts cost you'}{' '}
             <b>

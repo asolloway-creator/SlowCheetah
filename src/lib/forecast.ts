@@ -20,7 +20,7 @@ export function costOfLosing(plan: CompPlan, ptd: PeriodToDate, qtd: QuarterToDa
 /** Whole dollars: the forecast is a read on the month, the cents are in the table. */
 export const usd = (n: number) => fmt(Math.round(n));
 
-export type Move = { key: string; tone: 'red' | 'green' | 'plain' | 'muted'; lead: string; text: string };
+export type Move = { key: string; tone: 'red' | 'green' | 'plain' | 'muted'; lead: string; text: string; sub?: string };
 
 const list = (names: string[]) => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
@@ -109,11 +109,10 @@ export function moves(c: {
       key: 'discounts',
       tone: 'red',
       lead: usd(c.all.lost),
-      text: c.leak && c.leak.parts.length
-        ? `commission lost to discounts if it all closes: ${c.leak.parts.map((p) => `${p.label} ${usd(p.cost)}`).join(', ')}.${
-            c.leak.hold ? ` Easing ${c.leak.hold.label} to 50% keeps ${usd(c.leak.hold.keeps)}.` : ''
-          }`
-        : `commission lost to discounts if it all closes${c.all.givenAway >= 1 ? `. Prospects save ${usd(c.all.givenAway)}` : ''}.`,
+      text: `commission lost to discounts if it all closes${c.leak && c.leak.parts.length ? '.' : c.all.givenAway >= 1 ? `. Prospects save ${usd(c.all.givenAway)}.` : '.'}`,
+      sub: c.leak && c.leak.parts.length
+        ? `${c.leak.parts.map((p) => `${p.label} ${usd(p.cost)}`).join(' · ')}.${c.leak.hold ? ` Easing ${c.leak.hold.label} to 50% keeps ${usd(c.leak.hold.keeps)}.` : ''}`.replace(/^./, (ch) => ch.toUpperCase())
+        : undefined,
     });
   }
 

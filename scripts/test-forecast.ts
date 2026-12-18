@@ -58,8 +58,8 @@ check('early period with quota reached says upside', moves({ ...base, early: tru
 // the discounts line names where the commission goes, and what easing would keep
 const leaky = { ...base, all: { ...all, lost: 417 }, leak: { parts: [{ label: 'equipment', cost: 300 }, { label: 'subscription', cost: 117 }], hold: { label: 'equipment', keeps: 150 } } };
 const leakMove = moves(leaky).find((m) => m.key === 'discounts');
-check('discounts move splits the loss by line', Boolean(leakMove?.text.includes('equipment $300, subscription $117')), leakMove?.text);
-check('discounts move names what easing keeps', Boolean(leakMove?.text.includes('Easing equipment to 50% keeps $150')), leakMove?.text);
+check('discounts move splits the loss by line', Boolean(`${leakMove?.sub}`.includes('Equipment $300 · subscription $117')), leakMove?.sub);
+check('discounts move names what easing keeps', Boolean(`${leakMove?.sub}`.includes('Easing equipment to 50% keeps $150')), leakMove?.sub);
 
 // costOfLosing: nothing must close, nothing lost
 check('no must-close units cost nothing', costOfLosing(plan, ptd, null, all, []) === 0);

@@ -174,7 +174,7 @@ export default function DealForm({
     const subBuys = dollarsBought('software');
     return (
       <>
-        <span className="deal-over">
+        <span className="deal-stat">
           {st.full} of your last {st.n} deals gave {REFLEX_THING[line]} away: <span className="is-red">{fmtMoney(Math.round(st.cost))}</span> of commission in 90 days.
         </span>
         {line !== 'software' && buys && subBuys && buys > subBuys * 1.5 && (
@@ -186,20 +186,30 @@ export default function DealForm({
     );
   };
   // What each setting costs, side by side, tap to set it: the whole curve, not the point.
+  // Four stops at most, and the ones that are theirs (target, usual) always make it.
   const scale = (key: Key, line: Line, label: string, stops: number[] = [0, 50, 100], usualAt?: number) => {
     const targetAt = targets?.[line];
-    const all = [...new Set([...stops, ...(usualAt !== undefined ? [usualAt] : []), ...(targetAt !== undefined ? [targetAt] : [])])].sort((x, y) => x - y);
+    const marks = [targetAt, usualAt].filter((x): x is number => x !== undefined);
+    const plain = stops.filter((x) => !marks.some((m) => m !== x && Math.abs(m - x) < 2.5));
+    const all = [...new Set([...plain, ...marks])].sort((x, y) => x - y);
+    while (all.length > 4) {
+      const drop = [...all].reverse().find((x) => x !== 0 && !marks.includes(x));
+      if (drop === undefined) break;
+      all.splice(all.indexOf(drop), 1);
+    }
+    const money = (c: number) => (c < 0.005 ? '$0' : c < 0.5 ? `−${fmtMoney(c)}` : `−${fmtMoney(Math.round(c))}`);
     return (
-      <div className="cs" role="group" aria-label={`What ${label} costs at each discount`}>
+      <div className="cs" role="group" aria-label={`What ${label} costs at each discount`} style={{ '--n': all.length } as React.CSSProperties}>
         {all.map((pct) => {
           const c = costOf(plan, { ...deal, [key]: pct }, ptd, key);
+          const on = Math.round(deal[key] ?? 0) === pct;
+          const tag = pct === targetAt ? 'target' : pct === usualAt ? 'usual' : null;
           return (
-            <button key={pct} type="button" className="cs-stop" aria-pressed={Math.round(deal[key] ?? 0) === pct} onClick={() => set(key, pct)}>
+            <button key={pct} type="button" className="cs-stop" aria-pressed={on} onClick={() => set(key, pct)}>
               <span>
-                {pct}%
-                {pct === targetAt ? <em> your target</em> : pct === usualAt ? <em> your usual</em> : null}
+                {pct}%{tag && <em>{tag}</em>}
               </span>
-              <b className={c >= 0.005 ? 'is-red' : undefined}>{c >= 0.005 ? `−${fmtMoney(c)}` : '$0'}</b>
+              <b className={on && c >= 0.005 ? 'is-red' : undefined}>{money(c)}</b>
             </button>
           );
         })}

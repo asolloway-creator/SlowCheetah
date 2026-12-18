@@ -121,6 +121,7 @@ export default function ForecastCard({
             {moves.map((m) => (
               <li key={m.key} className={`is-${m.tone}`}>
                 <b>{m.lead}</b> {m.text}
+                {m.sub && <span className="fc-move-sub">{m.sub}</span>}
               </li>
             ))}
           </ul>

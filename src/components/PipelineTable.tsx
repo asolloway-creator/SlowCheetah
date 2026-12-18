@@ -213,7 +213,7 @@ export default function PipelineTable({
                       {r.carriedFrom && <span className="co-carried">From {r.carriedFrom}</span>}
                       {r.habit && (
                         <span className="pt-sub pt-habit" title={r.habit.abs ? undefined : `Your usual ${LINE_WORD[r.habit.line]} discount is ${r.habit.usual}%`}>
-                          {LINE_WORD[r.habit.line]} {Math.round(r.habit.pct)}% off{r.habit.abs ? ': ' : `, ${Math.round(r.habit.pct - r.habit.usual)} points over your usual: `}<b>{fmtMoney(r.habit.extra)}</b>{r.habit.abs ? ' of commission' : ''}
+                          {LINE_WORD[r.habit.line]} {Math.round(r.habit.pct)}% off{r.habit.abs ? ': ' : `, ${Math.round(r.habit.pct - r.habit.usual)} points over your usual: `}<b>{fmtMoney(Math.round(r.habit.extra))}</b>{r.habit.abs ? ' of commission' : ''}
                         </span>
                       )}
                       {group && <span className="pt-sub">{u.quotes.length} deals, one decision</span>}
