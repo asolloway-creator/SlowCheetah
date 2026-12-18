@@ -324,6 +324,7 @@ button.bubble:disabled { background: var(--line-2); box-shadow: none; }
 /* compact slider (one-time products) */
 .slider-sm { --tw: 18px; margin-top: 36px; }
 .slider-sm .slider-body { height: 20px; margin-top: 0; }
+.slider-sm.is-bare { margin-top: 10px; }
 .slider-sm .bubble { top: -30px; height: 22px; padding: 0 7px; border-radius: 7px; font: 650 11.5px/22px var(--ui); }
 .slider-sm .bubble::after { width: 8px; height: 8px; margin-left: -4px; bottom: -3px; }
 .slider-sm .bubble-input { width: 48px; }
@@ -1766,6 +1767,11 @@ main.app { padding-bottom: 56px; }
 .ds.is-app .slider-lg .slider-scale { top: 54px; height: 20px; }
 .ds.is-app .slider-lg .slider-line-chip { top: 0; padding: 3px 6px; border-radius: 5px; font-size: 11.5px; }
 .ds.is-app .slider-lg .slider-foot { margin-top: 2px; }
+/* Under its own field, with no line to mark: just the track and its handle. */
+.ds.is-app .slider-lg.is-inline { margin-top: 6px; }
+.ds.is-app .slider-lg.is-inline:not(.has-line) .slider-body { height: 56px; }
+.ds.is-app .slider-lg.is-inline:not(.has-line) .slider-scale { display: none; }
+.ds.is-app .slider-lg.is-inline .slider-foot { margin: 0 0 4px; }
 .ds.is-app .slider-lg .slider-caption { font-size: 13px; color: var(--ink-3); }
 
 /* Phone: the fields come first (so the one being typed in never moves),

@@ -38,6 +38,8 @@ export default function DiscountSlider({
   zeroPrompt = true,
   lineKind = 'bonus',
   resetKey = '',
+  inline = false,
+  bare = false,
 }: {
   id: string;
   label: string;
@@ -76,6 +78,10 @@ export default function DiscountSlider({
   lineKind?: 'bonus' | 'accelerator';
   /** Which deal is on the slider: an Undo from one deal never shows on another. */
   resetKey?: string;
+  /** Under its own typed field: no heading, no caption, the field says the number. lg only. */
+  inline?: boolean;
+  /** sm without the value bubble: the typed field above shows the number. */
+  bare?: boolean;
 }) {
   const words =
     lineKind === 'accelerator'
@@ -167,6 +173,8 @@ export default function DiscountSlider({
     kx != null ? 'has-line' : '',
     costsATier ? 'is-tier-crossed' : '',
     disabled ? 'is-disabled' : '',
+    bare ? 'is-bare' : '',
+    inline ? 'is-inline' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -230,7 +238,7 @@ export default function DiscountSlider({
           {label}
         </label>
         <div className="slider-body">
-          {bubble}
+          {!bare && bubble}
           <span className="slider-track">
             <span className="slider-fill" />
           </span>
@@ -251,12 +259,12 @@ export default function DiscountSlider({
 
   return (
     <div className={cls} style={style}>
-      <div className="slider-head">
+      <div className={inline ? 'sr-only' : 'slider-head'}>
         <label className="slider-label" htmlFor={id}>
           <span className="sq sq-costs" aria-hidden="true" />
           {label}
         </label>
-        {aside}
+        {!inline && aside}
       </div>
       <div className="slider-body">
         {bubble}
@@ -311,7 +319,7 @@ export default function DiscountSlider({
         </div>
       </div>
       <div className="slider-foot">
-        {caption && <p className="slider-caption">{caption}</p>}
+        {caption && !inline && <p className="slider-caption">{caption}</p>}
         {canUndo && jump && !disabled ? (
           <button
             type="button"

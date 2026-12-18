@@ -29,6 +29,7 @@ export default function DealForm({
   name,
   onName,
   nameFoot,
+  subSlider,
 }: {
   plan: CompPlan;
   ptd: PeriodToDate;
@@ -50,6 +51,8 @@ export default function DealForm({
   onName?: (v: string) => void;
   /** Under the name: the account it belongs to. */
   nameFoot?: ReactNode;
+  /** The workspace's subscription slider, which sits under its own field. */
+  subSlider?: ReactNode;
 }) {
   // How each line's discount is typed: a percent, or the price quoted.
   const [modes, setModes] = useState<Record<Line, DiscountMode>>({ software: 'pct', services: 'pct', hardware: 'pct' });
@@ -216,6 +219,10 @@ export default function DealForm({
       </div>
     );
   };
+  // A thin track under the chips: the same discount, dragged rather than tapped.
+  const lineSlider = (id: string, label: string, key: Key, value: number, cost: number) => (
+    <DiscountSlider size="sm" bare id={id} label={label} value={value} onChange={(v) => set(key, v)} costsYou={cost} valueText={costText(value, cost)} />
+  );
   const subOver = over('subscriptionDiscountPct', 'software');
   const otOver = over('oneTimeDiscountPct', 'services');
   const hwOver = over('hardwareDiscountPct', 'hardware');
@@ -325,6 +332,7 @@ export default function DealForm({
               target={targetHead('software')}
             />
             {deal.subscription > 0 && scale('subscriptionDiscountPct', 'software', 'subscription', [0, 10, 20, 30], isReflex(stats?.software) ? undefined : usual?.software)}
+            {deal.subscription > 0 && subSlider}
             {subOver && <p className="field-note deal-row-note">{overNote(subOver)}</p>}
             {subReflex && <p className="field-note deal-row-note">{subReflex}</p>}
           </div>
@@ -349,6 +357,7 @@ export default function DealForm({
               target={targetHead('services')}
             />
             {deal.oneTime > 0 && scale('oneTimeDiscountPct', 'services', 'services')}
+            {deal.oneTime > 0 && lineSlider('otD', 'Discount on services', 'oneTimeDiscountPct', deal.oneTimeDiscountPct, otCost)}
             {otOver && <p className="field-note deal-row-note">{overNote(otOver)}</p>}
             {otReflex && <p className="field-note deal-row-note">{otReflex}</p>}
           </div>
@@ -374,6 +383,7 @@ export default function DealForm({
                 target={targetHead('hardware')}
               />
               {hwAmount > 0 && scale('hardwareDiscountPct', 'hardware', 'equipment')}
+              {hwAmount > 0 && lineSlider('hwD', 'Discount on equipment', 'hardwareDiscountPct', hwOff, hwCost)}
               {hwOver && <p className="field-note deal-row-note">{overNote(hwOver)}</p>}
               {hwReflex && <p className="field-note deal-row-note">{hwReflex}</p>}
             </div>

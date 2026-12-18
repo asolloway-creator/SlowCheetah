@@ -36,7 +36,7 @@ export default function DealResult({
   o: Outcome;
   copy: OutcomeCopy;
   kicker: KickerOutcomeCopy | null;
-  slider: ReactNode;
+  slider?: ReactNode;
   /** Booked back into the period just ended. */
   lastPeriod?: boolean;
   /** The last discount moved: held under the figures so the effect stays readable. */
@@ -149,7 +149,7 @@ export default function DealResult({
         }
       />
 
-      <div className="dr-slider">{slider}</div>
+      {slider && <div className="dr-slider">{slider}</div>}
       {r.customerSavesAnnual > 0 && (
         <p className="dr-saves">
           The customer saves <b>{fmtMoney(r.customerSavesAnnual)}</b> a year, across every line.

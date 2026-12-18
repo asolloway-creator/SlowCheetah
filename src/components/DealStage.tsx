@@ -964,6 +964,7 @@ export default function DealStage({
   const slider = (
     <DiscountSlider
       size="lg"
+      inline={app}
       resetKey={activeQuote ?? editing?.id ?? 'new'}
       id="subD"
       label={app ? 'Subscription discount' : 'Discount on the subscription'}
@@ -1136,7 +1137,7 @@ export default function DealStage({
                 ) : app ? (
                   <div className="dc-sec">
                     {basisLine}
-                    <DealResult plan={plan} deal={deal} ptd={ptd} o={o} copy={copy} kicker={xCopy} slider={slider} lastPeriod={late} change={heldChange} />
+                    <DealResult plan={plan} deal={deal} ptd={ptd} o={o} copy={copy} kicker={xCopy} lastPeriod={late} change={heldChange} />
                   </div>
                 ) : (
                   <>
@@ -1389,6 +1390,7 @@ export default function DealStage({
                 compact={app}
                 targets={targets}
                 usual={usual}
+                subSlider={app ? slider : undefined}
                 stats={stats}
                 name={app ? bookName : undefined}
                 nameFoot={app ? accountLine : undefined}
