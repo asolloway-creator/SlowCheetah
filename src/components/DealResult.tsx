@@ -91,14 +91,14 @@ export default function DealResult({
         <div className="dr-fig">
           <span className="dr-k">Earned</span>
           <span id="outcome-figure" className="dr-v is-earned">
-            <TweenedMoney value={r.commissionEffective} />
+            <TweenedMoney value={r.commissionEffective} duration={0} />
           </span>
           {earnedNote && <span className="dr-c">{earnedNote}</span>}
         </div>
         <div className="dr-fig">
           <span className="dr-k">Left on the table</span>
           <span className={`dr-v ${lost >= 0.005 ? 'is-lost' : 'is-zero'}`}>
-            <TweenedMoney value={lost} />
+            <TweenedMoney value={lost} duration={0} />
           </span>
           <span className="dr-c">
             {lost < 0.005

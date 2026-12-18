@@ -33,7 +33,7 @@ export default function TweenedMoney({
     const start = from.current;
     from.current = value;
 
-    if (reduced || start === value) {
+    if (reduced || duration <= 0 || start === value) {
       setShown(value);
       return;
     }

@@ -671,18 +671,18 @@ export default function DealStage({
       ? [
           {
             label: `New ${revWord(plan)}`,
-            value: <TweenedMoney value={toRev(plan, r.subAnnual)} />,
+            value: <TweenedMoney value={toRev(plan, r.subAnnual)} duration={variant === 'app' ? 0 : undefined} />,
             suffix: r.subAnnualList !== r.subAnnual ? `· ${fmtMoney(toRev(plan, r.subAnnualList))} at list` : undefined,
           },
         ]
       : []),
     {
       label: `Lands the ${noun} at`,
-      value: plan.quota_basis === 'units' ? fmtCredit(plan, r.creditAfter) : <TweenedMoney value={toRev(plan, r.creditAfter)} />,
+      value: plan.quota_basis === 'units' ? fmtCredit(plan, r.creditAfter) : <TweenedMoney value={toRev(plan, r.creditAfter)} duration={variant === 'app' ? 0 : undefined} />,
       suffix: revUnit(plan) === 'mrr' ? 'MRR' : undefined,
     },
     ...(r.customerSavesAnnual > 0
-      ? [{ label: 'Customer saves', value: <TweenedMoney value={r.customerSavesAnnual} />, suffix: 'a year' }]
+      ? [{ label: 'Customer saves', value: <TweenedMoney value={r.customerSavesAnnual} duration={variant === 'app' ? 0 : undefined} />, suffix: 'a year' }]
       : []),
   ];
 
