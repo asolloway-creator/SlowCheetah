@@ -1,14 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { calc, periodLabel, type CompPlan, type DealAccount, type DealInput, type Forecast, type LostReason, type PeriodToDate, type QuarterToDate, type Quote } from '@/lib/calc';
-import { closeLine, closeUnits, closeWith, mustClose, withCloseDate, type CloseUnit } from '@/lib/closeout';
+import { calc, periodLabel, sellsEquipment, type CompPlan, type DealAccount, type DealInput, type Forecast, type LostReason, type PeriodToDate, type QuarterToDate, type Quote } from '@/lib/calc';
+import { closeLine, closeUnits, closeWith, dealsOf, mustClose, withCloseDate, type CloseUnit } from '@/lib/closeout';
 import { fmtCredit } from '@/lib/format';
 import { unitHealth, winRate, type UnitHealth } from '@/lib/health';
 import { suggestOffer, type OfferSuggestion } from '@/lib/offers';
 import { attainment, barDomain, ladder, stepMarks } from '@/lib/quota';
 import { daysBetween, nextPeriodStart, previousPeriod } from '@/lib/rollover';
-import type { Line, Targets, Usual } from '@/components/discounts';
+import { isReflex, type Line, type LineStats, type Targets, type Usual } from '@/components/discounts';
 import { costOf } from '@/components/opening';
 import PipelineTable, { type PipelineRow } from '@/components/PipelineTable';
 import ForecastCard, { type Scenario } from '@/components/Forecast';
@@ -38,6 +38,7 @@ export default function PipelineView({
   calendar,
   targets = {},
   usual = {},
+  stats = {},
   onForecast,
   onCloseDate,
   onLose,
@@ -58,6 +59,8 @@ export default function PipelineView({
   targets?: Targets;
   /** What the rep usually gives per line: a quote past it is flagged in its row. */
   usual?: Usual;
+  /** What each line's discounts added up to over the last 90 days. */
+  stats?: LineStats;
   onForecast?: (ids: string[], forecast: Forecast | null) => Promise<{ error?: string }>;
   onCloseDate?: (ids: string[], date: string | null) => Promise<{ error?: string }>;
   onLose?: (ids: string[], reason: LostReason | null, note?: string | null, checkBackOn?: string | null) => Promise<{ error?: string }>;
@@ -138,15 +141,18 @@ export default function PipelineView({
     for (const [line, key] of KEYS) {
       const u = usual[line];
       if (u === undefined) continue;
+      // A line given away as a habit is read in dollars, not against an
+      // average that is itself the habit.
+      const reflex = isReflex(stats[line]);
       let extra = 0;
       let pct = 0;
       for (const d of ds) {
         const v = d[key] ?? 0;
-        if (v - u < 2) continue;
-        extra += Math.max(0, costOf(plan, d, ptd, key) - costOf(plan, { ...d, [key]: u }, ptd, key));
+        if (reflex ? v < 85 : v - u < 2) continue;
+        extra += Math.max(0, costOf(plan, d, ptd, key) - (reflex ? 0 : costOf(plan, { ...d, [key]: u }, ptd, key)));
         pct = Math.max(pct, v);
       }
-      if (extra >= 1 && (!best || extra > best.extra)) best = { line, pct, usual: u, extra };
+      if (extra >= 1 && (!best || extra > best.extra)) best = { line, pct, usual: u, extra, abs: reflex };
     }
     return best;
   }
@@ -179,6 +185,24 @@ export default function PipelineView({
     { key: 'all', label: 'Everything', note: `All but next ${plan.period}, called or not`, at: attainment(plan, allL.credit), commission: allL.commission, credit: allL.credit },
   ];
 
+  // Where the commission going to discounts goes, by line, across everything
+  // open that closes this period; and the one line where easing it to half
+  // would keep the most.
+  const LINE_NAME: Record<Line, string> = { software: 'subscription', services: 'services', hardware: 'equipment' };
+  const openDeals = dealsOf(allL.units);
+  const leakRaw = KEYS.filter(([line]) => line !== 'hardware' || sellsEquipment(plan)).map(([line, key]) => ({
+    line,
+    cost: openDeals.reduce((n, d) => n + costOf(plan, d, ptd, key), 0),
+    keeps: openDeals.reduce((n, d) => ((d[key] ?? 0) > 50 ? n + Math.max(0, costOf(plan, d, ptd, key) - costOf(plan, { ...d, [key]: 50 }, ptd, key)) : n), 0),
+  }));
+  const leakSum = leakRaw.reduce((n, p) => n + p.cost, 0);
+  const leakParts = leakRaw
+    .map((p) => ({ label: LINE_NAME[p.line], cost: leakSum > 0 ? (p.cost * allL.lost) / leakSum : 0 }))
+    .filter((p) => p.cost >= 0.5)
+    .sort((a, b) => b.cost - a.cost);
+  const holdBest = [...leakRaw].sort((a, b) => b.keeps - a.keeps)[0];
+  const leak = { parts: leakParts, hold: holdBest && holdBest.keeps >= 1 ? { label: LINE_NAME[holdBest.line], keeps: holdBest.keeps } : null };
+
   const openNow = health.filter((h) => h.unit.forecast !== 'next').reduce((n, h) => n + h.credit, 0);
   const forecastNotes = forecastMoves({
     plan,
@@ -195,6 +219,7 @@ export default function PipelineView({
     loseCost: costOfLosing(plan, ptd, qtd, allL, mc.must),
     health,
     uncalled,
+    leak,
   });
   const need = pipeNeed(openNow, toGo, winRate(deals, lost, calendar.today));
   const kicker = kickerLine(plan, qtd, health, calendar.today);

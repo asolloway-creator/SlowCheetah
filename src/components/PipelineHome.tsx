@@ -27,7 +27,7 @@ import NeedsYou from '@/components/NeedsYou';
 import type { FindItem } from '@/components/app/FindDeal';
 import { unitHealth } from '@/lib/health';
 import { quarterView, type QuarterView } from '@/lib/rollover';
-import { usualDiscounts, type Line, type Targets } from '@/components/discounts';
+import { lineStats, usualDiscounts, type Line, type Targets } from '@/components/discounts';
 import type { GoalRow } from '@/lib/history';
 
 type Result = { error?: string };
@@ -153,6 +153,7 @@ export default function PipelineHome({
   const paying = planForPeriod(shown, opening);
   // Without the server's (in the rep's own zone), the browser's.
   const usual = usualDiscounts(plan, deals, calendar.today);
+  const stats = lineStats(plan, deals, calendar.today);
   const quarterNow = quarter ?? (qtd ? quarterView(deals, qtd.saasArrBooked, calendar.today, Intl.DateTimeFormat().resolvedOptions().timeZone) : null);
   const router = useRouter();
   const href = linkBase ? (v: View) => `${linkBase}${linkBase.includes('?') ? '&' : '?'}v=${v}` : undefined;
@@ -221,6 +222,7 @@ export default function PipelineHome({
         calendar={calendar}
         targets={targets}
         usual={usual}
+        stats={stats}
         quotes={quotes}
         onSaveQuote={onSaveQuote}
         onDeleteQuote={onDeleteQuote}
@@ -252,6 +254,7 @@ export default function PipelineHome({
           calendar={calendar}
           targets={targets}
           usual={usual}
+          stats={stats}
           onForecast={onForecast}
           onCloseDate={onCloseDate}
           onLose={onLoseQuotes}

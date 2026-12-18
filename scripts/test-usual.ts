@@ -2,7 +2,7 @@
 // Run: npx tsx scripts/test-usual.ts
 import type { CompPlan } from '@/lib/calc';
 import type { DealRow } from '@/lib/queries';
-import { usualDiscounts } from '@/components/discounts';
+import { isReflex, lineStats, usualDiscounts } from '@/components/discounts';
 
 let pass = 0;
 let fail = 0;
@@ -26,6 +26,18 @@ check('an upsell has no discount to measure', usualDiscounts(plan, [...three.sli
 check('a line never sold has no usual', usualDiscounts(plan, three, TODAY).services === undefined);
 const svc = three.map((d) => ({ ...d, one_time_amount: 2000, one_time_discount_pct: 50 }) as DealRow);
 check('services are measured on their own', usualDiscounts(plan, svc, TODAY).services === 50);
+
+// lineStats: the running total, and the reflex test
+const hwPlan = { ...plan, sells_equipment: true } as unknown as CompPlan;
+const hw = (pct: number, at: string) => row(0, 0, at, { hardware_amount: 10000, hardware_discount_pct: pct, money_left_on_table: 275 * (pct / 100) });
+const free = [hw(100, '2026-12-01T12:00:00Z'), hw(100, '2026-11-20T12:00:00Z'), hw(100, '2026-11-10T12:00:00Z'), hw(0, '2026-11-01T12:00:00Z')];
+const st = lineStats(hwPlan, free, TODAY).hardware;
+check('counts the deals that sold the line', st?.n === 4);
+check('counts the ones given away', st?.full === 3);
+check('adds up what those discounts cost', Math.abs((st?.cost ?? 0) - 825) < 1, String(st?.cost));
+check('three of four free is a reflex', isReflex(st));
+check('one in four is not', !isReflex(lineStats(hwPlan, [hw(100, '2026-12-01T12:00:00Z'), hw(0, '2026-11-20T12:00:00Z'), hw(0, '2026-11-10T12:00:00Z'), hw(0, '2026-11-01T12:00:00Z')], TODAY).hardware));
+check('too few deals gives no stats', lineStats(hwPlan, free.slice(0, 2), TODAY).hardware === undefined);
 
 console.log(`\n${pass} passed${fail ? `, ${fail} failed` : ''}`);
 process.exit(fail ? 1 : 0);

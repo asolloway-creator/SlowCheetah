@@ -31,7 +31,7 @@ import QuotesRail, { quoteLabel } from '@/components/QuotesRail';
 import AccountPicker, { type AccountChoice } from '@/components/AccountPicker';
 import { track, trackOnce, type TrackContext } from '@/lib/track';
 import type { DealRow, LostQuote } from '@/lib/queries';
-import type { Targets, Usual } from '@/components/discounts';
+import { isReflex, type LineStats, type Targets, type Usual } from '@/components/discounts';
 import {
   EMPTY,
   SAMPLE,
@@ -102,6 +102,9 @@ const customerSide = (s: ShowcaseScript) =>
 /** The account a deal belongs to, as the card holds it until it's saved:
  *  `id` null for one being made now, `from` the deal or quote it started
  *  from (which joins it when this one is saved). */
+type DiscKey = 'subscriptionDiscountPct' | 'oneTimeDiscountPct' | 'hardwareDiscountPct';
+const DISC_LABEL: Record<DiscKey, string> = { subscriptionDiscountPct: 'Subscription', oneTimeDiscountPct: 'Services', hardwareDiscountPct: 'Equipment' };
+
 type AccountDraft = { id: string | null; name: string; oneDecision: boolean; from?: { kind: 'quote' | 'deal'; id: string } | null };
 type BookMeta = { name?: string; bookedOn?: string; account?: AccountDraft | { id: string } | null };
 
@@ -148,6 +151,7 @@ export default function DealStage({
   lastPtd = null,
   targets,
   usual,
+  stats,
   quotes = [],
   onSaveQuote,
   onDeleteQuote,
@@ -183,6 +187,8 @@ export default function DealStage({
   targets?: Targets;
   /** What the rep usually gives per line, from their booked deals. */
   usual?: Usual;
+  /** What each line's discounts added up to over the last 90 days. */
+  stats?: LineStats;
   initialDeal?: DealInput;
   /** Top-left content beside the result card. Defaults to a page title. */
   intro?: ReactNode;
@@ -249,6 +255,8 @@ export default function DealStage({
   const [losing, setLosing] = useState(false);
   const [lostName, setLostName] = useState<{ id: string; name: string } | null>(null);
   const [dirty, setDirty] = useState(false);
+  // The last discount the rep moved, held on the card: where it started and what Earned was then.
+  const [change, setChange] = useState<{ ctx: string; key: DiscKey; from: number; earned: number; at: number } | null>(null);
   const [pending, setPending] = useState(false);
   const [msg, setMsg] = useState<{ booked?: boolean; updated?: boolean; quoted?: boolean; error?: string }>({});
   // A booked deal reopened to change it, and what's typed in for booking.
@@ -405,7 +413,7 @@ export default function DealStage({
   const empty = isEmpty(deal);
   const subCost = costOf(plan, deal, ptd, 'subscriptionDiscountPct');
   // Against the rep's habit, as they drag: the number to beat is their own.
-  const usualSub = usual?.software;
+  const usualSub = isReflex(stats?.software) ? undefined : usual?.software;
   const habitPts = usualSub === undefined ? 0 : Math.round((deal.subscriptionDiscountPct - usualSub) * 10) / 10;
   const habitCost =
     usualSub === undefined || Math.abs(habitPts) < 1 ? 0 : subCost - costOf(plan, { ...deal, subscriptionDiscountPct: usualSub }, ptd, 'subscriptionDiscountPct');
@@ -426,6 +434,17 @@ export default function DealStage({
   }, [crossed, dirty, ctx]);
 
   const set = <K extends keyof DealInput>(k: K, v: DealInput[K]) => {
+    if (k in DISC_LABEL) {
+      const key = k as unknown as DiscKey;
+      const ctx = activeQuote ?? editing?.id ?? 'new';
+      const now = Date.now();
+      const earned = o.r.commissionEffective;
+      const from = deal[key] ?? 0;
+      // Keystrokes of one edit (1, 10, 100) are one change: it keeps its start.
+      setChange((c) => (c && c.key === key && c.ctx === ctx && now - c.at < 5000 ? { ...c, at: now } : { ctx, key, from, earned, at: now }));
+    } else {
+      setChange(null);
+    }
     setDeal((d) => ({ ...d, [k]: v }));
     setDirty(true);
     setMsg((m) => (m.booked || m.updated ? {} : m));
@@ -633,6 +652,7 @@ export default function DealStage({
   // goes back to how it was saved, anything else to an empty deal. Your plan
   // and booked deals stay.
   function startOver() {
+    setChange(null);
     setAcctDraft(undefined);
     if (editing) setDeal(editing.deal);
     else if (active) setDeal(active.deal);
@@ -642,6 +662,11 @@ export default function DealStage({
   }
 
   const { r } = o;
+  const to = change ? (deal[change.key] ?? 0) : 0;
+  const heldChange =
+    change && !empty && change.ctx === (activeQuote ?? editing?.id ?? 'new') && Math.abs(to - change.from) >= 0.5 && Math.abs(r.commissionEffective - change.earned) >= 0.5
+      ? { label: DISC_LABEL[change.key], from: change.from, to, delta: r.commissionEffective - change.earned, was: change.earned }
+      : null;
   // What this deal adds, in the rep's own unit (MRR or ARR), after the
   // discount: the number that counts toward quota, with list beside it when
   // there is a discount. Not on a units plan, where a unit is the credit.
@@ -1128,7 +1153,7 @@ export default function DealStage({
                 ) : app ? (
                   <div className="dc-sec">
                     {basisLine}
-                    <DealResult plan={plan} deal={deal} ptd={ptd} o={o} copy={copy} kicker={xCopy} slider={slider} lastPeriod={late} />
+                    <DealResult plan={plan} deal={deal} ptd={ptd} o={o} copy={copy} kicker={xCopy} slider={slider} lastPeriod={late} change={heldChange} />
                   </div>
                 ) : (
                   <>
@@ -1381,6 +1406,7 @@ export default function DealStage({
                 compact={app}
                 targets={targets}
                 usual={usual}
+                stats={stats}
                 name={app ? bookName : undefined}
                 nameFoot={app ? accountLine : undefined}
                 onName={

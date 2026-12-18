@@ -52,14 +52,14 @@ function rows(opening: Opening | null, plan: CompPlan = PLAN): DealRow[] {
   const PLAN = plan;
   const out: DealRow[] = [];
   let ptd = withPeriodOpening(PLAN, periodToDateFrom([]), opening, periodKey(PLAN.period));
-  [[{ ...deal(24000, 10, 3000), oneTimeDiscountPct: 25 }, 9], [deal(18000, 0), 4]].forEach(([d, ago], i) => {
+  [[{ ...deal(24000, 10, 3000), oneTimeDiscountPct: 25, hardwareDiscountPct: 100 }, 9], [{ ...deal(18000, 0, 4000), hardwareDiscountPct: 100 }, 4], [{ ...deal(30000, 12, 6000), hardwareDiscountPct: 100 }, 20]].forEach(([d, ago], i) => {
     const r = calc(PLAN, d as DealInput, ptd);
     const row: DealRow = {
       id: `dev-${i}`, one_time_amount: (d as DealInput).oneTime, subscription_amount: (d as DealInput).subscription, subscription_mode: 'acv', units: 1,
       one_time_discount_pct: (d as DealInput).oneTimeDiscountPct, subscription_discount_pct: (d as DealInput).subscriptionDiscountPct, quota_credit: r.credit, arr: r.subAnnual,
       commission_base: r.commissionBase, commission_earned: r.commissionEffective, money_left_on_table: r.lost, saas_commission: r.saasCommissionEffective,
-      hardware_amount: (d as DealInput).hardware, hardware_discount_pct: 0, hardware_commission: r.hardwareCommission, created_at: day(ago as number).toISOString(),
-      name: i === 0 ? 'Harbor Grill Annapolis' : 'Northside Coffee Co',
+      hardware_amount: (d as DealInput).hardware, hardware_discount_pct: (d as DealInput).hardwareDiscountPct ?? 0, hardware_commission: r.hardwareCommission, created_at: day(ago as number).toISOString(),
+      name: ['Harbor Grill Annapolis', 'Northside Coffee Co', 'Linden Bistro'][i],
     };
     out.unshift(row);
     ptd = { ...ptd, creditBooked: ptd.creditBooked + r.credit, commissionBooked: ptd.commissionBooked + r.commissionBase, earnedBooked: ptd.earnedBooked + r.commissionEffective };
@@ -158,8 +158,8 @@ export default function DevScreens({ view, tab = 'home', open = {} }: { view: st
     const today = `${cal.periodStart.slice(0, 8)}${String(early ? 3 : pipe ? 14 : last - 2).padStart(2, '0')}`;
     const ago = (n: number) => new Date(Date.parse(`${today}T15:00:00Z`) - n * 86400000).toISOString();
     const on = (n: number) => ago(-n).slice(0, 10);
-    const mrr = (sub: number, off: number, ot = 3000, otOff = 90): DealInput => ({
-      oneTime: ot, subscription: sub, subMode: 'mrr', units: 1, oneTimeDiscountPct: otOff, subscriptionDiscountPct: off,
+    const mrr = (sub: number, off: number, ot = 3000, otOff = 90, hw = 0, hwOff = 0): DealInput => ({
+      oneTime: ot, subscription: sub, subMode: 'mrr', units: 1, oneTimeDiscountPct: otOff, subscriptionDiscountPct: off, hardware: hw, hardwareDiscountPct: hwOff,
     });
     const at = (n: number) => `${today}T1${n}:00:00Z`;
     // ARR booked without a quote (an upsell): in the period, no discount data.
@@ -173,11 +173,11 @@ export default function DevScreens({ view, tab = 'home', open = {} }: { view: st
     };
     const booked = [...rr, upsell];
     const quotes: Quote[] = [
-      { id: 'k1', name: 'Copper Pot', deal: mrr(1050, 10, 3900, 50), createdAt: at(6), updatedAt: at(6), accountId: null, forecast: 'commit' },
+      { id: 'k1', name: 'Copper Pot', deal: mrr(1050, 10, 3900, 50, 6000, 100), createdAt: at(6), updatedAt: at(6), accountId: null, forecast: 'commit' },
       { id: 'k2', name: 'Blue Fern', deal: mrr(200, 0), createdAt: at(5), updatedAt: at(5), accountId: null, forecast: 'stretch' },
-      { id: 'k3', name: 'Juniper Hall Downtown', deal: mrr(950, 30), createdAt: at(4), updatedAt: at(4), accountId: 'acc-1', forecast: 'stretch' },
+      { id: 'k3', name: 'Juniper Hall Downtown', deal: mrr(950, 30, 3000, 90, 8000, 100), createdAt: at(4), updatedAt: at(4), accountId: 'acc-1', forecast: 'stretch' },
       { id: 'k4', name: 'Juniper Hall Midtown', deal: mrr(500, 15), createdAt: at(3), updatedAt: at(3), accountId: 'acc-1', forecast: 'stretch' },
-      { id: 'k5', name: 'Juniper Hall Uptown', deal: mrr(1150, 35), createdAt: at(2), updatedAt: at(2), accountId: 'acc-1', forecast: 'stretch' },
+      { id: 'k5', name: 'Juniper Hall Uptown', deal: mrr(1150, 35, 3000, 90, 4000, 100), createdAt: at(2), updatedAt: at(2), accountId: 'acc-1', forecast: 'stretch' },
       { id: 'k6', name: 'Maple and Rye Fairfax', deal: mrr(430, 20), createdAt: at(1), updatedAt: at(1), accountId: 'acc-2', forecast: null },
       { id: 'k7', name: 'Maple and Rye Vienna', deal: mrr(430, 20), createdAt: at(0), updatedAt: at(0), accountId: 'acc-2', forecast: 'next' },
     ];

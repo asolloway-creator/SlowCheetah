@@ -13,6 +13,40 @@ export const LINES: Line[] = ['software', 'services', 'hardware'];
 /** What the rep usually gives, per line: the average discount in percent. */
 export type Usual = Partial<Record<Line, number>>;
 
+/** One line's last 90 days: how many deals sold it, how many gave it away
+ *  (90% off or more), and the commission those discounts cost. */
+export type LineStat = { n: number; full: number; cost: number };
+export type LineStats = Partial<Record<Line, LineStat>>;
+
+/** A line given away on at least three deals and at least half of them: a
+ *  reflex, where a comparison to the rep's own average says nothing. */
+export const isReflex = (s: LineStat | undefined): s is LineStat => Boolean(s && s.full >= 3 && s.full / s.n >= 0.5);
+
+/**
+ * What each line's discounts added up to over the last `days` days: the
+ * running total no single deal shows. A line needs `min` deals that sold it.
+ */
+export function lineStats(plan: CompPlan, deals: DealRow[], today: string, days = 90, min = 3): LineStats {
+  const [y, m, d] = today.split('-').map(Number);
+  const cutoff = new Date(Date.UTC(y, m - 1, d - days)).toISOString().slice(0, 10);
+  const out: LineStats = {};
+  for (const line of LINES) {
+    let n = 0;
+    let full = 0;
+    let cost = 0;
+    for (const deal of deals) {
+      if (deal.kind === 'upsell' || deal.created_at.slice(0, 10) < cutoff) continue;
+      const o = offByLine(plan, deal)[line];
+      if (!(o.list > 0)) continue;
+      n += 1;
+      if (o.off / o.list >= 0.9) full += 1;
+      cost += lostByLine(plan, deal)[line];
+    }
+    if (n >= min) out[line] = { n, full, cost };
+  }
+  return out;
+}
+
 /**
  * The rep's habit: each line's average discount (by dollars) over the
  * booked deals of the last `days` days, as the thing to measure the next

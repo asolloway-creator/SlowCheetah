@@ -40,7 +40,7 @@ export type PipelineRow = {
   /** Where it closes in the stack: 1 is first. Null when it isn't stacked (next period). */
   order: number | null;
   /** The discount on it that runs furthest past what the rep usually gives, and what those points cost. */
-  habit: { line: 'software' | 'services' | 'hardware'; pct: number; usual: number; extra: number } | null;
+  habit: { line: 'software' | 'services' | 'hardware'; pct: number; usual: number; extra: number; abs: boolean } | null;
   /** What a sign-by offer on it could be. */
   suggestion: OfferSuggestion | null;
 };
@@ -212,8 +212,8 @@ export default function PipelineTable({
                       {r.must && <span className="co-must">Must close</span>}
                       {r.carriedFrom && <span className="co-carried">From {r.carriedFrom}</span>}
                       {r.habit && (
-                        <span className="pt-sub pt-habit" title={`Your usual ${LINE_WORD[r.habit.line]} discount is ${r.habit.usual}%`}>
-                          {LINE_WORD[r.habit.line]} {Math.round(r.habit.pct)}% off, {Math.round(r.habit.pct - r.habit.usual)} points over your usual: <b>{fmtMoney(r.habit.extra)}</b>
+                        <span className="pt-sub pt-habit" title={r.habit.abs ? undefined : `Your usual ${LINE_WORD[r.habit.line]} discount is ${r.habit.usual}%`}>
+                          {LINE_WORD[r.habit.line]} {Math.round(r.habit.pct)}% off{r.habit.abs ? ': ' : `, ${Math.round(r.habit.pct - r.habit.usual)} points over your usual: `}<b>{fmtMoney(r.habit.extra)}</b>{r.habit.abs ? ' of commission' : ''}
                         </span>
                       )}
                       {group && <span className="pt-sub">{u.quotes.length} deals, one decision</span>}

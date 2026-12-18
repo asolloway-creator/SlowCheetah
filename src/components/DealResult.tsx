@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import type { CompPlan, DealInput, PeriodToDate } from '@/lib/calc';
 import { sellsEquipment } from '@/lib/calc';
-import { fmt, fmtMoney, fmtRatePct, revWord, toRev } from '@/lib/format';
+import { fmt, fmtMoney, fmtPctShort, fmtRatePct, revWord, toRev } from '@/lib/format';
 import TweenedMoney from '@/components/TweenedMoney';
 import KickerOutcome from '@/components/KickerOutcome';
 import QuotaStanding from '@/components/QuotaStanding';
@@ -28,6 +28,7 @@ export default function DealResult({
   kicker,
   slider,
   lastPeriod = false,
+  change = null,
 }: {
   plan: CompPlan;
   deal: DealInput;
@@ -38,6 +39,8 @@ export default function DealResult({
   slider: ReactNode;
   /** Booked back into the period just ended. */
   lastPeriod?: boolean;
+  /** The last discount moved: held under the figures so the effect stays readable. */
+  change?: { label: string; from: number; to: number; delta: number; was: number } | null;
 }) {
   const { r } = o;
   const lost = Math.max(0, o.atStake);
@@ -108,6 +111,19 @@ export default function DealResult({
           </span>
         </div>
       </div>
+
+      {change && (
+        <p className={`dr-change is-${change.delta < 0 ? 'down' : 'up'}`} aria-live="polite">
+          <span>
+            {change.label} {fmtPctShort(change.from)} to {fmtPctShort(change.to)}
+          </span>
+          <b>
+            {change.delta < 0 ? '−' : '+'}
+            {fmtMoney(Math.abs(change.delta))}
+          </b>
+          <span className="dr-change-was">Earned was {fmtMoney(change.was)}</span>
+        </p>
+      )}
 
       {stake && <p className={`dr-stake is-${stake.tone}`}>{stake.text}</p>}
       {kicker && (

@@ -9,7 +9,7 @@ import DiscountField, { type DiscountMode } from '@/components/DiscountField';
 import Segmented from '@/components/Segmented';
 import DiscountSlider from '@/components/DiscountSlider';
 import { costOf, hardwareCopy, oneTimeCopy } from '@/components/opening';
-import type { Line, Targets, Usual } from '@/components/discounts';
+import { costPerDollar, isReflex, type Line, type LineStats, type Targets, type Usual } from '@/components/discounts';
 
 type Setter = <K extends keyof DealInput>(k: K, v: DealInput[K]) => void;
 
@@ -25,6 +25,7 @@ export default function DealForm({
   compact = false,
   targets,
   usual,
+  stats,
   name,
   onName,
   nameFoot,
@@ -42,6 +43,8 @@ export default function DealForm({
   /** What the rep usually gives on each line (their last 90 days), the
    *  yardstick when a discount isn't past a target or limit of theirs. */
   usual?: Usual;
+  /** What each line's discounts added up to over the last 90 days. */
+  stats?: LineStats;
   /** The deal's name, typed first (the workspace). */
   name?: string;
   onName?: (v: string) => void;
@@ -88,7 +91,8 @@ export default function DealForm({
     }
     // Inside every ceiling of their own (or without one): against their habit.
     const u = usual?.[line];
-    if (u === undefined || v <= 0) return null;
+    // A line given away as a reflex has its own read: its average is the ceiling.
+    if (u === undefined || v <= 0 || isReflex(stats?.[line])) return null;
     const pts = Math.round((v - u) * 10) / 10;
     if (Math.abs(pts) < 1) return null;
     return { kind: 'usual' as const, t: u, pts, extra: costOf(plan, deal, ptd, key) - costOf(plan, { ...deal, [key]: u }, ptd, key) };
@@ -145,9 +149,62 @@ export default function DealForm({
       </span>
     );
   };
+  // A line the rep gives away as a habit: not "over your usual" (the usual is
+  // free) but what it has added up to, what it costs, and what it buys.
+  const REFLEX_THING: Record<Line, string> = { software: 'subscription', services: 'services', hardware: 'equipment' };
+  const dollarsBought = (line: Line) => {
+    const c = costPerDollar(plan, line);
+    return c > 0 ? Math.round(1 / c) : null;
+  };
+  const reflexNote = (line: Line, key: Key, list: number) => {
+    const st = stats?.[line];
+    if (!isReflex(st) || !(list > 0)) return null;
+    const v = deal[key] ?? 0;
+    const free = costOf(plan, { ...deal, [key]: 100 }, ptd, key);
+    if (v < 85) {
+      const keep = free - costOf(plan, deal, ptd, key);
+      if (keep < 1) return null;
+      return (
+        <span className="deal-under">
+          This one keeps you <span className="is-green">{fmtMoney(Math.round(keep))}</span> compared with giving it away. {st.full} of your last {st.n} deals went free.
+        </span>
+      );
+    }
+    const buys = dollarsBought(line);
+    const subBuys = dollarsBought('software');
+    return (
+      <>
+        <span className="deal-over">
+          {st.full} of your last {st.n} deals gave {REFLEX_THING[line]} away: <span className="is-red">{fmtMoney(Math.round(st.cost))}</span> of commission in 90 days.
+        </span>
+        {line !== 'software' && buys && subBuys && buys > subBuys * 1.5 && (
+          <span className="deal-fact">
+            Your cheapest give: $1 of your commission buys the customer ${buys} of {REFLEX_THING[line]}, against ${subBuys} of subscription.
+          </span>
+        )}
+      </>
+    );
+  };
+  // What each setting costs, side by side, tap to set it: the whole curve, not the point.
+  const scale = (key: Key, id: string, label: string) => (
+    <div className="cs" role="group" aria-label={`What ${label} costs at each discount`}>
+      {[0, 50, 100].map((pct) => {
+        const c = costOf(plan, { ...deal, [key]: pct }, ptd, key);
+        return (
+          <button key={pct} type="button" className="cs-stop" aria-pressed={Math.round(deal[key] ?? 0) === pct} onClick={() => set(key, pct)}>
+            <span>{pct}%</span>
+            <b className={c >= 0.005 ? 'is-red' : undefined}>{c >= 0.005 ? `−${fmtMoney(c)}` : '$0'}</b>
+          </button>
+        );
+      })}
+    </div>
+  );
   const subOver = over('subscriptionDiscountPct', 'software');
   const otOver = over('oneTimeDiscountPct', 'services');
   const hwOver = over('hardwareDiscountPct', 'hardware');
+  const subReflex = reflexNote('software', 'subscriptionDiscountPct', listAnnual);
+  const otReflex = reflexNote('services', 'oneTimeDiscountPct', deal.oneTime);
+  const hwReflex = reflexNote('hardware', 'hardwareDiscountPct', hwAmount);
 
   const units = (
     <div className="deal-units">
@@ -251,6 +308,7 @@ export default function DealForm({
               target={targetHead('software')}
             />
             {subOver && <p className="field-note deal-row-note">{overNote(subOver)}</p>}
+            {subReflex && <p className="field-note deal-row-note">{subReflex}</p>}
           </div>
           <div className={`deal-row${otOver && !(otOver.kind === 'usual' && otOver.pts < 0) ? ' is-over' : ''}`}>
             <NumField
@@ -272,7 +330,9 @@ export default function DealForm({
               onMode={(m) => setModes((x) => ({ ...x, services: m }))}
               target={targetHead('services')}
             />
+            {deal.oneTime > 0 && scale('oneTimeDiscountPct', 'otPct', 'services')}
             {otOver && <p className="field-note deal-row-note">{overNote(otOver)}</p>}
+            {otReflex && <p className="field-note deal-row-note">{otReflex}</p>}
           </div>
           {hw && (
             <div className={`deal-row${hwOver && !(hwOver.kind === 'usual' && hwOver.pts < 0) ? ' is-over' : ''}`}>
@@ -295,7 +355,9 @@ export default function DealForm({
                 onMode={(m) => setModes((x) => ({ ...x, hardware: m }))}
                 target={targetHead('hardware')}
               />
+              {hwAmount > 0 && scale('hardwareDiscountPct', 'hwPct', 'equipment')}
               {hwOver && <p className="field-note deal-row-note">{overNote(hwOver)}</p>}
+              {hwReflex && <p className="field-note deal-row-note">{hwReflex}</p>}
             </div>
           )}
           {/* Units only change anything on a plan whose quota is units. */}

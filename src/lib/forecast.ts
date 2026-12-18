@@ -39,6 +39,8 @@ export function moves(c: {
   loseCost: number;
   health: UnitHealth[];
   uncalled: number;
+  /** Where the commission going to discounts goes, by line, and the easing that keeps the most. */
+  leak?: { parts: { label: string; cost: number }[]; hold: { label: string; keeps: number } | null };
 }): Move[] {
   const { plan } = c;
   const out: Move[] = [];
@@ -107,7 +109,11 @@ export function moves(c: {
       key: 'discounts',
       tone: 'red',
       lead: usd(c.all.lost),
-      text: `commission lost to discounts if it all closes${c.all.givenAway >= 1 ? `. Prospects save ${usd(c.all.givenAway)}` : ''}.`,
+      text: c.leak && c.leak.parts.length
+        ? `commission lost to discounts if it all closes: ${c.leak.parts.map((p) => `${p.label} ${usd(p.cost)}`).join(', ')}.${
+            c.leak.hold ? ` Easing ${c.leak.hold.label} to 50% keeps ${usd(c.leak.hold.keeps)}.` : ''
+          }`
+        : `commission lost to discounts if it all closes${c.all.givenAway >= 1 ? `. Prospects save ${usd(c.all.givenAway)}` : ''}.`,
     });
   }
 
