@@ -112,7 +112,7 @@ export default function DealResult({
         </div>
       </div>
 
-      {change && (
+      {change ? (
         <p className={`dr-change is-${change.delta < 0 ? 'down' : 'up'}`} aria-live="polite">
           <span>
             {change.label} {fmtRatePct(change.from)} to {fmtRatePct(change.to)}
@@ -123,6 +123,9 @@ export default function DealResult({
           </b>
           <span className="dr-change-was">Earned was {fmtMoney(change.was)}</span>
         </p>
+      ) : (
+        // Its room is always held, so the page doesn't jump when a discount moves.
+        <p className="dr-change is-idle">Change a discount to see what it moves.</p>
       )}
 
       {stake && <p className={`dr-stake is-${stake.tone}`}>{stake.text}</p>}
@@ -150,11 +153,13 @@ export default function DealResult({
       />
 
       {slider && <div className="dr-slider">{slider}</div>}
-      {r.customerSavesAnnual > 0 && (
-        <p className="dr-saves">
-          The customer saves <b>{fmtMoney(r.customerSavesAnnual)}</b> a year, across every line.
-        </p>
-      )}
+      <p className="dr-saves">
+        {r.customerSavesAnnual > 0 && (
+          <>
+            The customer saves <b>{fmtMoney(r.customerSavesAnnual)}</b> a year, across every line.
+          </>
+        )}
+      </p>
     </div>
   );
 }

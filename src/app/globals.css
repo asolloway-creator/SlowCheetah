@@ -2570,3 +2570,15 @@ main.app { padding-bottom: 56px; }
 .ph-flag.is-checkback { color: var(--ink-2); }
 .ny-row .pipe-acts { flex: none; align-self: center; }
 .cw-add { height: 34px; padding: 0 14px; font-size: 13px; margin-left: auto; }
+
+/* Dragging a slider changes which notes are showing; their room is held so
+   nothing below them moves. */
+.deal-slot.is-sm { min-height: 28px; }
+.deal-slot.is-lg { min-height: 70px; }
+@media (max-width: 600px) { .deal-slot.is-sm { min-height: 50px; } .deal-slot.is-lg { min-height: 100px; } }
+.ds.is-app .slider-lg.is-inline .slider-foot { min-height: 24px; }
+.dr-c { min-height: 2.8em; }
+.dr-saves { min-height: 20px; }
+.dr-change { min-height: 54px; box-sizing: border-box; align-content: center; }
+.dr-change.is-idle { background: transparent; border: 1px dashed var(--line-2); color: var(--ink-3); align-items: center; }
+.qa-note { min-height: 2.8em; }

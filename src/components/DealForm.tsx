@@ -333,8 +333,12 @@ export default function DealForm({
             />
             {deal.subscription > 0 && scale('subscriptionDiscountPct', 'software', 'subscription', [0, 10, 20, 30], isReflex(stats?.software) ? undefined : usual?.software)}
             {deal.subscription > 0 && subSlider}
-            {subOver && <p className="field-note deal-row-note">{overNote(subOver)}</p>}
-            {subReflex && <p className="field-note deal-row-note">{subReflex}</p>}
+            {deal.subscription > 0 && (
+              <div className="deal-slot is-sm">
+              {subOver && <p className="field-note deal-row-note">{overNote(subOver)}</p>}
+              {subReflex && <p className="field-note deal-row-note">{subReflex}</p>}
+              </div>
+            )}
           </div>
           <div className={`deal-row${otOver && !(otOver.kind === 'usual' && otOver.pts < 0) ? ' is-over' : ''}`}>
             <NumField
@@ -358,8 +362,12 @@ export default function DealForm({
             />
             {deal.oneTime > 0 && scale('oneTimeDiscountPct', 'services', 'services')}
             {deal.oneTime > 0 && lineSlider('otD', 'Discount on services', 'oneTimeDiscountPct', deal.oneTimeDiscountPct, otCost)}
-            {otOver && <p className="field-note deal-row-note">{overNote(otOver)}</p>}
-            {otReflex && <p className="field-note deal-row-note">{otReflex}</p>}
+            {deal.oneTime > 0 && (
+              <div className="deal-slot is-sm">
+              {otOver && <p className="field-note deal-row-note">{overNote(otOver)}</p>}
+              {otReflex && <p className="field-note deal-row-note">{otReflex}</p>}
+              </div>
+            )}
           </div>
           {hw && (
             <div className={`deal-row${hwOver && !(hwOver.kind === 'usual' && hwOver.pts < 0) ? ' is-over' : ''}`}>
@@ -384,8 +392,12 @@ export default function DealForm({
               />
               {hwAmount > 0 && scale('hardwareDiscountPct', 'hardware', 'equipment')}
               {hwAmount > 0 && lineSlider('hwD', 'Discount on equipment', 'hardwareDiscountPct', hwOff, hwCost)}
-              {hwOver && <p className="field-note deal-row-note">{overNote(hwOver)}</p>}
-              {hwReflex && <p className="field-note deal-row-note">{hwReflex}</p>}
+              {hwAmount > 0 && (
+                <div className="deal-slot is-lg">
+                {hwOver && <p className="field-note deal-row-note">{overNote(hwOver)}</p>}
+                {hwReflex && <p className="field-note deal-row-note">{hwReflex}</p>}
+                </div>
+              )}
             </div>
           )}
           {/* Units only change anything on a plan whose quota is units. */}
