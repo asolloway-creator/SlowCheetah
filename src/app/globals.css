@@ -2582,3 +2582,11 @@ main.app { padding-bottom: 56px; }
 .dr-change { min-height: 54px; box-sizing: border-box; align-content: center; }
 .dr-change.is-idle { background: transparent; border: 1px dashed var(--line-2); color: var(--ink-3); align-items: center; }
 .qa-note { min-height: 2.8em; }
+
+/* The chip's pieces keep their places: the label on the left, the change on the
+   right, the old figure beneath. Digits changing width move nothing else. */
+.dr-change { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline; }
+.dr-change > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dr-change > b { justify-self: end; white-space: nowrap; min-width: 6.5ch; text-align: right; }
+.dr-change > .dr-change-was { grid-column: 1 / -1; white-space: nowrap; }
+.dr-change.is-idle { display: flex; }
