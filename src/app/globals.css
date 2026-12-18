@@ -2590,3 +2590,10 @@ main.app { padding-bottom: 56px; }
 .dr-change > b { justify-self: end; white-space: nowrap; min-width: 6.5ch; text-align: right; }
 .dr-change > .dr-change-was { grid-column: 1 / -1; white-space: nowrap; }
 .dr-change.is-idle { display: flex; }
+
+/* A menu carried over from the page before: open already, shut by leaving it. */
+@media (min-width: 761px) {
+  .as.is-hold .as-nav { width: var(--nav-open); box-shadow: 0 0 0 1px rgba(28, 24, 18, 0.06), 12px 0 40px -12px rgba(28, 24, 18, 0.45); transition: none; }
+  .as.is-hold .as-label, .as.is-hold .as-legal, .as.is-hold .as-pin, .as.is-hold .as-badge { opacity: 1; transition: none; }
+  .as.is-hold .as-dot { opacity: 0; }
+}

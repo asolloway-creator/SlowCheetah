@@ -2,12 +2,14 @@
 
 import Link, { useLinkStatus } from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import AccountMenu from '@/components/AccountMenu';
 import { MarkRing } from '@/components/Wordmark';
 import { Icon, type IconName } from '@/components/app/icons';
 import { NAV_COOKIE } from '@/components/app/nav';
 import FindDeal, { type FindItem } from '@/components/app/FindDeal';
+
+const NAV_HOLD = 'ioi-nav-hold';
 
 export type View = 'home' | 'deals' | 'pipeline' | 'closed' | 'plan';
 
@@ -56,6 +58,27 @@ export default function AppShell({
 }) {
   const [pinned, setPinned] = useState(pinnedAtLoad);
   const [drawer, setDrawer] = useState(false);
+  // Each page builds its own menu, so a click would throw the open one away and
+  // the new one would reopen after the hover delay: open, shut, open. The
+  // click leaves a note, and the next menu starts open, until the pointer has
+  // really left it.
+  const [hold, setHold] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    let held = false;
+    try {
+      held = sessionStorage.getItem(NAV_HOLD) === '1';
+      sessionStorage.removeItem(NAV_HOLD);
+    } catch {}
+    if (!held) return;
+    // Before the first paint, so the carried-over menu is never seen shut.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHold(true);
+    const t = setTimeout(() => {
+      if (!navRef.current?.matches(':hover, :focus-within')) setHold(false);
+    }, 900);
+    return () => clearTimeout(t);
+  }, []);
   const router = useRouter();
   // A fresh deal on the deal desk, every time (the stamp makes a repeat click
   // a new address, so the desk starts over even when it's already open).
@@ -63,6 +86,15 @@ export default function AppShell({
     const d = href('deals');
     router.push(`${d}${d.includes('?') ? '&' : '?'}new=${Date.now()}`);
   }
+
+  useEffect(() => {
+    if (!hold) return;
+    const away = (e: MouseEvent) => {
+      if (!navRef.current?.contains(e.target as Node)) setHold(false);
+    };
+    document.addEventListener('mousemove', away);
+    return () => document.removeEventListener('mousemove', away);
+  }, [hold]);
 
   useEffect(() => {
     if (!drawer) return;
@@ -89,11 +121,16 @@ export default function AppShell({
       </span>
     ) : null;
   const heading = title ?? (view === 'plan' ? 'Your plan' : VIEWS.find((v) => v.key === view)!.title);
-  const go = () => setDrawer(false);
+  const go = () => {
+    setDrawer(false);
+    try {
+      sessionStorage.setItem(NAV_HOLD, '1');
+    } catch {}
+  };
 
   return (
-    <div className={`as${pinned ? ' is-pinned' : ''}${drawer ? ' is-drawer' : ''}`}>
-      <nav className="as-nav" aria-label="IOI">
+    <div className={`as${pinned ? ' is-pinned' : ''}${drawer ? ' is-drawer' : ''}${hold ? ' is-hold' : ''}`}>
+      <nav ref={navRef} className="as-nav" aria-label="IOI" onMouseLeave={() => setHold(false)}>
         <div className="as-brand">
           <Link href={href('home')} className="as-logo" aria-label="IOI home" onClick={go}>
             <span className="as-logo-mark" aria-hidden="true">
