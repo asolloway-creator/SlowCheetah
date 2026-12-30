@@ -282,9 +282,9 @@ export default function DealStage({
     const base = late && lastPtd ? lastPtd : ptdIn;
     if (!editing || !calendar) return base;
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const { at } = rebookedAt(editing.row, bookedOn || localDay(editing.row.created_at), calendar.today, zone);
+    const when = rebookedAt(editing.row, bookedOn || localDay(editing.row.created_at), calendar.today, zone);
     const period = late ? { start: calendar.lastStart, end: calendar.periodStart } : { start: calendar.periodStart };
-    return withoutDeal(plan, base, editing.row, booked, at, period, zone);
+    return withoutDeal(plan, base, editing.row, booked, when, period, zone);
   }, [plan, ptdIn, lastPtd, late, editing, calendar, booked, bookedOn]);
   const qtdBooked = useMemo<QuarterToDate | null | undefined>(() => {
     if (!editing || !qtdIn) return qtdIn;

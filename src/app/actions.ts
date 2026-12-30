@@ -174,7 +174,7 @@ async function priceForBooking(userId: string, input: DealInput, meta: BookMeta 
   async function readPtd() {
     const all = await readPeriod();
     if (!all || !edit) return all;
-    return { ...withoutDeal(compPlan, all, edit.row, edit.rows, when.at, period, tz), opening: all.opening };
+    return { ...withoutDeal(compPlan, all, edit.row, edit.rows, when, period, tz), opening: all.opening };
   }
   let ptd = await readPtd();
   if (!ptd) return { error: 'Could not load where you stand this period. Try again in a moment.' } as const;

@@ -151,6 +151,13 @@ async function main() {
   await edit(a, deal(4, 13000), '2026-12-05');
   check('nor does changing its price', a.commission_earned, 1950);
 
+  // The one that crossed was entered last but dated first.
+  start(BASE);
+  a = await book(deal(4, 12000), '2026-12-10');
+  b = await book(deal(5, 12000), '2026-12-02');
+  await edit(a, deal(4, 24000), '2026-12-10');
+  check('a base-rate deal stays there when a deal dated before it crossed', a.commission_earned, 2400);
+
   start(BASE, { periodKey: '2026-12', quarterKey: '2026-Q4', credit: 6, quarterArr: null, entered: true });
   a = await book(deal(2, 12000), '2026-12-05');
   await edit(a, deal(2, 24000), '2026-12-05');
@@ -170,7 +177,7 @@ async function main() {
     const rows = await queries.listDeals('rep');
     const row = rows.find((x) => x.id === a.id)!;
     const zone = 'America/New_York';
-    const { at: when } = rebookedAt(row, on, '2026-12-30', zone);
+    const when = rebookedAt(row, on, '2026-12-30', zone);
     const card = withoutDeal(await plan(), await queries.getPeriodToDate('rep', await plan()), row, rows, when, { start: '2026-12-01' }, zone);
     const shown = calc(await plan(), d, card);
     await edit(a, d, on);

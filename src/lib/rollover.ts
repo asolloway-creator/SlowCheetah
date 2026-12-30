@@ -157,13 +157,16 @@ const paidAccelerated = (d: BookedRow) => Math.abs(d.commission_earned - (d.hard
 /**
  * The period a booked deal is changed in, as it stands without that deal.
  * `ptd` is the whole period (from `start` up to `end`, or on), `rows` the
- * rep's deals, and `at` when the deal is booked (see rebookedAt).
+ * rep's deals, and `when` when the deal is booked (see rebookedAt).
  *
  * On a rate_switch plan each deal keeps the rate it was saved at, and the
- * line is crossed once. So a later deal already paid the accelerated rate came
- * after this one, and its credit can't be what lifts this one's rate. A later
- * deal still at the base rate can: it was booked first and this one was
- * entered late, with an earlier date.
+ * line is crossed once. So a deal already paid the accelerated rate came after
+ * this one, and its credit can't be what lifts this one's rate, when:
+ *  - this one was paid the base rate and keeps its day. The line was crossed
+ *    after it, whatever day the crossing deal was given; or
+ *  - it's dated later than this one.
+ * A later deal still at the base rate does count: it was booked first, and
+ * this one was entered late with an earlier date.
  *
  * Only the changed deal is repriced. The card and the save both read this, so
  * what's shown is what's stored.
@@ -173,7 +176,7 @@ export function withoutDeal(
   ptd: PeriodToDate,
   row: BookedRow,
   rows: BookedRow[],
-  at: string | null,
+  when: { moved: boolean; at: string | null },
   period: { start: string; end?: string },
   timeZone: string,
 ): PeriodToDate {
@@ -192,13 +195,15 @@ export function withoutDeal(
         saasBooked: less(ptd.saasBooked ?? 0, saasBaseOf(row)),
       }
     : ptd;
-  if (plan.accelerator_style !== 'rate_switch' || at === null) return rest;
-  const t = Date.parse(at);
+  if (plan.accelerator_style !== 'rate_switch' || when.at === null) return rest;
+  const t = Date.parse(when.at);
+  const base = !paidAccelerated(row);
   const after = rows.filter((d) => {
     if (d.id === row.id || !inside(d) || !paidAccelerated(d)) return false;
+    if (base && !when.moved) return true;
     const dt = Date.parse(d.created_at);
     // Two deals entered for the same past day share a time.
-    return dt > t || (dt === t && !paidAccelerated(row));
+    return dt > t || (dt === t && base);
   });
   return { ...rest, rateCredit: less(rest.creditBooked, after.reduce((n, d) => n + d.quota_credit, 0)) };
 }
