@@ -1,4 +1,4 @@
-import { currentOpening, periodToDateFrom, withPeriodOpening, type CompPlan, type Opening, type Period, type PeriodToDate } from '@/lib/calc';
+import { currentOpening, middayInZone, periodToDateFrom, saasBaseOf, withPeriodOpening, type CompPlan, type Opening, type Period, type PeriodToDate } from '@/lib/calc';
 
 /**
  * What carries across the line between one period and the next: the quarter
@@ -114,7 +114,7 @@ export function daysBetween(a: string, b: string): number {
 export function lastPeriodPosition(
   plan: CompPlan,
   periodStart: string,
-  rows: { id?: string; created_at: string; quota_credit: number; commission_base: number; commission_earned: number; hardware_commission?: number }[],
+  rows: { id?: string; created_at: string; quota_credit: number; commission_base: number; commission_earned: number; hardware_commission?: number; saas_commission?: number }[],
   saved: Opening | null,
   timeZone: string,
   excludeId?: string,
@@ -128,4 +128,77 @@ export function lastPeriodPosition(
   // The plan's own "starting point" only ever applies to the period it was entered for.
   const opening = currentOpening(saved, prev.key);
   return { ptd: withPeriodOpening(plan, periodToDateFrom(inside), saved, prev.key), opening };
+}
+
+/** A booked deal, as much of it as changing one needs. */
+type BookedRow = {
+  id: string;
+  created_at: string;
+  quota_credit: number;
+  commission_base: number;
+  commission_earned: number;
+  hardware_commission?: number;
+  saas_commission?: number;
+};
+
+/**
+ * When a changed deal is booked, given the day picked for it. The same day
+ * keeps the time it has; a new one is midday, except today, which is now
+ * (`at` null: after everything booked so far).
+ */
+export function rebookedAt(row: { created_at: string }, bookedOn: string, today: string, timeZone: string): { moved: boolean; at: string | null } {
+  if (bookedOn === dayInZone(row.created_at, timeZone)) return { moved: false, at: row.created_at };
+  return { moved: true, at: bookedOn === today ? null : middayInZone(bookedOn, timeZone).toISOString() };
+}
+
+/** The deal was saved at an accelerated rate. The slack is cents of rounding. */
+const paidAccelerated = (d: BookedRow) => Math.abs(d.commission_earned - (d.hardware_commission ?? 0) - d.commission_base) > 0.02;
+
+/**
+ * The period a booked deal is changed in, as it stands without that deal.
+ * `ptd` is the whole period (from `start` up to `end`, or on), `rows` the
+ * rep's deals, and `at` when the deal is booked (see rebookedAt).
+ *
+ * On a rate_switch plan each deal keeps the rate it was saved at, and the
+ * line is crossed once. So a later deal already paid the accelerated rate came
+ * after this one, and its credit can't be what lifts this one's rate. A later
+ * deal still at the base rate can: it was booked first and this one was
+ * entered late, with an earlier date.
+ *
+ * Only the changed deal is repriced. The card and the save both read this, so
+ * what's shown is what's stored.
+ */
+export function withoutDeal(
+  plan: CompPlan,
+  ptd: PeriodToDate,
+  row: BookedRow,
+  rows: BookedRow[],
+  at: string | null,
+  period: { start: string; end?: string },
+  timeZone: string,
+): PeriodToDate {
+  const inside = (d: BookedRow) => {
+    const day = dayInZone(d.created_at, timeZone);
+    return day >= period.start && (!period.end || day < period.end);
+  };
+  const less = (n: number, x: number) => Math.max(0, n - x);
+  const rest = inside(row)
+    ? {
+        ...ptd,
+        creditBooked: less(ptd.creditBooked, row.quota_credit),
+        commissionBooked: less(ptd.commissionBooked, row.commission_base),
+        earnedBooked: less(ptd.earnedBooked, row.commission_earned),
+        hardwareBooked: less(ptd.hardwareBooked ?? 0, row.hardware_commission ?? 0),
+        saasBooked: less(ptd.saasBooked ?? 0, saasBaseOf(row)),
+      }
+    : ptd;
+  if (plan.accelerator_style !== 'rate_switch' || at === null) return rest;
+  const t = Date.parse(at);
+  const after = rows.filter((d) => {
+    if (d.id === row.id || !inside(d) || !paidAccelerated(d)) return false;
+    const dt = Date.parse(d.created_at);
+    // Two deals entered for the same past day share a time.
+    return dt > t || (dt === t && !paidAccelerated(row));
+  });
+  return { ...rest, rateCredit: less(rest.creditBooked, after.reduce((n, d) => n + d.quota_credit, 0)) };
 }

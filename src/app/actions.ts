@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { currentUser, getCompPlan, getOpening, getPeriodToDate, getTargets, listDeals, repTimeZone } from '@/lib/queries';
+import { currentUser, getCompPlan, getOpening, getPeriodToDate, getTargets, listDeals, repTimeZone, type DealRow } from '@/lib/queries';
 import { LINES, type Line } from '@/components/discounts';
 import {
   calc,
@@ -23,7 +23,7 @@ import {
   type QuarterlyKickerTier,
 } from '@/lib/calc';
 import { serviceClient } from '@/lib/supabase/service';
-import { lastPeriodPosition, nextPeriodStart, previousPeriod } from '@/lib/rollover';
+import { dayInZone, lastPeriodPosition, nextPeriodStart, previousPeriod, rebookedAt, withoutDeal } from '@/lib/rollover';
 import { currentThresholds } from '@/lib/history';
 
 export type Result = { error?: string };
@@ -47,6 +47,21 @@ function cleanDeal(input: DealInput): DealInput {
 
 /** Nothing on it: no one-time, subscription or hardware line. */
 const isBlank = (deal: DealInput) => deal.oneTime === 0 && deal.subscription === 0 && !((deal.hardware ?? 0) > 0);
+
+/** The booked deal's own lines, unchanged. Stored to the cent, so compared there. */
+function sameDeal(row: DealRow, deal: DealInput): boolean {
+  const same = (a: number, b: number) => Math.abs(a - b) < 0.0051;
+  return (
+    row.subscription_mode === deal.subMode &&
+    row.units === deal.units &&
+    same(row.one_time_amount, deal.oneTime) &&
+    same(row.subscription_amount, deal.subscription) &&
+    same(row.hardware_amount ?? 0, deal.hardware ?? 0) &&
+    same(row.one_time_discount_pct, deal.oneTimeDiscountPct) &&
+    same(row.subscription_discount_pct, deal.subscriptionDiscountPct) &&
+    same(row.hardware_discount_pct ?? 0, deal.hardwareDiscountPct ?? 0)
+  );
+}
 
 /** A deal's stored columns, priced by `r`. */
 const dealColumns = (deal: DealInput, r: ReturnType<typeof calc>) => ({
@@ -88,11 +103,12 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const dealName = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
 
 /**
- * Prices a deal against the period as it stands without `excludeId` (the
- * deal being edited), and works out when it was booked: today unless the rep
- * picked an earlier day this period. Shared by booking and editing.
+ * Prices a deal against the period it's booked in, and works out when that
+ * was: today unless the rep picked an earlier day. Shared by booking and
+ * editing. `edit` is the booked deal being changed, with the rep's deals: it's
+ * priced against the period without itself (see withoutDeal).
  */
-async function priceForBooking(userId: string, input: DealInput, meta: BookMeta | undefined, excludeId?: string) {
+async function priceForBooking(userId: string, input: DealInput, meta: BookMeta | undefined, edit?: { row: DealRow; rows: DealRow[] }) {
   let plan: CompPlan | null;
   try {
     plan = await getCompPlan(userId);
@@ -107,13 +123,17 @@ async function priceForBooking(userId: string, input: DealInput, meta: BookMeta 
 
   const tz = await repTimeZone();
   const cal = calendarInZone(compPlan.period, tz);
-  const bookedOn = meta?.bookedOn && DAY.test(meta.bookedOn) ? meta.bookedOn : cal.today;
+  const bookedOn = meta?.bookedOn && DAY.test(meta.bookedOn) ? meta.bookedOn : edit ? dayInZone(edit.row.created_at, tz) : cal.today;
   if (bookedOn > cal.today) return { error: 'Pick today or an earlier day for when it was booked.' } as const;
   // A deal can be booked late: closed on the last day of a month and not
   // found until the next. It counts in the period it closed in. Further back
   // than that, it belongs in what the rep had booked before IOI.
   if (bookedOn < cal.lastStart) return { error: 'Pick a day in this period or the one before it. Anything older goes in what you’d booked before IOI.' } as const;
   const late = bookedOn < cal.periodStart;
+  const when = edit
+    ? rebookedAt(edit.row, bookedOn, cal.today, tz)
+    : { moved: bookedOn !== cal.today, at: bookedOn === cal.today ? null : middayInZone(bookedOn, tz).toISOString() };
+  const period = late ? { start: cal.lastStart, end: cal.periodStart } : { start: cal.periodStart };
 
   // Recompute against the live period rather than trusting the browser.
   //
@@ -136,32 +156,25 @@ async function priceForBooking(userId: string, input: DealInput, meta: BookMeta 
   // again. Not a lock, but it shrinks the race window from the whole
   // request down to the gap between two reads, and a few attempts covers
   // all but a genuinely simultaneous double-submit.
-  async function readPtd() {
+  async function readPeriod() {
     try {
       if (late) {
-        // Priced against the period it closed in, as that period stood
-        // without this deal: its own deals, and its starting point if that
-        // is still the one saved for it.
+        // Priced against the period it closed in: its own deals, and its
+        // starting point if that is still the one saved for it.
         const since = new Date(middayInZone(cal.lastStart, tz).getTime() - 86400000);
         const [rows, saved] = await Promise.all([listDeals(userId, { since }), getOpening(userId)]);
-        const { ptd: before, opening } = lastPeriodPosition(compPlan, cal.periodStart, rows, saved, tz, excludeId);
-        return { ...before, deals: [], opening };
+        const { ptd: before, opening } = lastPeriodPosition(compPlan, cal.periodStart, rows, saved, tz);
+        return { ...before, opening };
       }
-      const all = await getPeriodToDate(userId, compPlan);
-      if (!excludeId) return all;
-      // Editing: the period as it stands without this deal's old numbers.
-      const without = all.deals.find((d) => d.id === excludeId);
-      if (!without) return all;
-      return {
-        ...all,
-        creditBooked: all.creditBooked - without.quota_credit,
-        commissionBooked: all.commissionBooked - without.commission_base,
-        earnedBooked: all.earnedBooked - without.commission_earned,
-        hardwareBooked: (all.hardwareBooked ?? 0) - (without.hardware_commission ?? 0),
-      };
+      return await getPeriodToDate(userId, compPlan);
     } catch {
       return null;
     }
+  }
+  async function readPtd() {
+    const all = await readPeriod();
+    if (!all || !edit) return all;
+    return { ...withoutDeal(compPlan, all, edit.row, edit.rows, when.at, period, tz), opening: all.opening };
   }
   let ptd = await readPtd();
   if (!ptd) return { error: 'Could not load where you stand this period. Try again in a moment.' } as const;
@@ -176,7 +189,9 @@ async function priceForBooking(userId: string, input: DealInput, meta: BookMeta 
     ptd = confirm;
     r = calc(effective, deal, ptd);
   }
-  const createdAt = bookedOn === cal.today ? null : middayInZone(bookedOn, tz).toISOString();
+  // Null leaves the date alone: the database's own "now" on a new deal, the
+  // one it has on an edit that didn't move it.
+  const createdAt = when.moved ? (when.at ?? new Date().toISOString()) : null;
   return { deal, r, createdAt, name: dealName(meta?.name) } as const;
 }
 
@@ -271,25 +286,35 @@ export async function saveDealAction(input: DealInput, meta?: BookMeta): Promise
   return {};
 }
 
-/** Changes a booked deal: its lines, name or booked day, repriced as if
- *  it had been booked that way. */
+/** Changes a booked deal: its lines, name or booked day. New lines or a new
+ *  day reprice it, where it falls among the period's other deals. */
 export async function updateDealAction(id: string, input: DealInput, meta?: BookMeta): Promise<Result> {
   const { supabase, user } = await currentUser();
   if (!user || !QUOTE_ID.test(String(id))) return { error: 'Sign in to change deals.' };
-  const priced = await priceForBooking(user.id, input, meta, id);
-  if ('error' in priced) return { error: priced.error };
-  const { deal, r, createdAt, name } = priced;
+  let rows: DealRow[];
+  try {
+    rows = await listDeals(user.id);
+  } catch {
+    return { error: 'That didn’t save. Try again in a moment.' };
+  }
+  const row = rows.find((d) => d.id === id);
+  if (!row) return { error: 'That didn’t save. Try again in a moment.' };
+  // Only the name or account changed: what it paid stands, and so does its date.
+  const day = meta?.bookedOn;
+  const sameDay = !day || day === dayInZone(row.created_at, await repTimeZone());
+  const priced = sameDay && sameDeal(row, cleanDeal(input)) ? null : await priceForBooking(user.id, input, meta, { row, rows });
+  if (priced && 'error' in priced) return { error: priced.error };
+  const name = dealName(meta?.name);
   const accountId = await resolveAccount(supabase, user.id, meta?.account);
-  const { error } = await supabase
-    .from('deals')
-    .update({
-      ...dealColumns(deal, r),
-      ...(createdAt ? { created_at: createdAt } : {}),
-      ...(accountId !== undefined ? { account_id: accountId } : {}),
-    })
-    .eq('id', id)
-    .eq('user_id', user.id);
-  if (error) return { error: 'That didn’t save. Try again in a moment.' };
+  const patch = {
+    ...(priced ? dealColumns(priced.deal, priced.r) : {}),
+    ...(priced?.createdAt ? { created_at: priced.createdAt } : {}),
+    ...(accountId !== undefined ? { account_id: accountId } : {}),
+  };
+  if (Object.keys(patch).length) {
+    const { error } = await supabase.from('deals').update(patch).eq('id', id).eq('user_id', user.id);
+    if (error) return { error: 'That didn’t save. Try again in a moment.' };
+  }
   try {
     await saveDealName(supabase, user.id, id, name);
   } catch {}

@@ -175,6 +175,14 @@ export type PeriodToDate = {
   /** Of earnedBooked, what hardware paid at its own flat rate: never part of
    *  commissionBooked, so a retro bump never touches it. Absent means none. */
   hardwareBooked?: number;
+  /** Of commissionBooked, the SaaS part: what a percent Quarterly Bonus counts,
+   *  before any retro bump. Absent means none. */
+  saasBooked?: number;
+  /** Changing a booked deal on a rate_switch plan: the credit that came before
+   *  it, which is what decides its rate. creditBooked stays the whole period's,
+   *  for quota. Absent means everything booked came before. See withoutDeal
+   *  (rollover.ts). */
+  rateCredit?: number;
 };
 
 export type CalcResult = {
@@ -204,6 +212,11 @@ export type CalcResult = {
    *  against; kept separate because the blended commissionEffective isn't
    *  otherwise splittable after the fact. */
   saasCommissionEffective: number;
+  /** The same slice at the base rate, before any accelerator. */
+  saasCommissionBase: number;
+  /** retro_bump only: the SaaS part of retroBump, which a percent Quarterly
+   *  Bonus counts too. */
+  saasRetroBump: number;
   /** The rate shown to the user (percent or months) after accelerator. */
   effectiveRate: number;
   hasDiscount: boolean;
@@ -278,9 +291,10 @@ export function calc(plan: CompPlan, deal: DealInput, ptd: PeriodToDate): CalcRe
   const creditAfter = ptd.creditBooked + credit;
 
   const steps = acceleratorSteps(plan);
-  const stepBefore = stepIndexAt(steps, ptd.creditBooked);
-  const step = stepIndexAt(steps, creditAfter);
-  const stepFull = stepIndexAt(steps, ptd.creditBooked + creditFull);
+  const rateCredit = ptd.rateCredit ?? ptd.creditBooked;
+  const stepBefore = stepIndexAt(steps, rateCredit);
+  const step = stepIndexAt(steps, rateCredit + credit);
+  const stepFull = stepIndexAt(steps, rateCredit + creditFull);
   const wasAccelerated = stepBefore >= 0;
   const isAccelerated = step >= 0;
   const crossesAccelerator = step > stepBefore;
@@ -289,6 +303,7 @@ export function calc(plan: CompPlan, deal: DealInput, ptd: PeriodToDate): CalcRe
   let commissionFullEffective = commissionFullBase;
   let effectiveRate = plan.base_rate;
   let retroBump = 0;
+  let saasRetroBump = 0;
   let crossingWorth = 0;
 
   if (plan.accelerator_style === 'rate_switch' && isAccelerated) {
@@ -305,7 +320,11 @@ export function calc(plan: CompPlan, deal: DealInput, ptd: PeriodToDate): CalcRe
       commissionEffective = commissionBase * mult;
       commissionFullEffective = commissionFullBase * mult;
     }
-    if (crossesAccelerator) retroBump = ((bump(step) - bump(stepBefore)) / 100) * ptd.commissionBooked;
+    if (crossesAccelerator) {
+      const lift = (bump(step) - bump(stepBefore)) / 100;
+      retroBump = lift * ptd.commissionBooked;
+      saasRetroBump = lift * (ptd.saasBooked ?? 0);
+    }
   }
   // Hardware's flat rate, on top, after any accelerator: it never moves.
   commissionEffective += hardwareCommission;
@@ -318,12 +337,9 @@ export function calc(plan: CompPlan, deal: DealInput, ptd: PeriodToDate): CalcRe
   // from, so it carries through whatever accelerator effect already
   // applied above.
   const rateCommission = commissionEffective - hardwareCommission;
-  const saasCommissionEffective =
-    plan.commission_style === 'months_of_mrr'
-      ? rateCommission
-      : commissionable > 0
-        ? rateCommission * (subAnnual / commissionable)
-        : 0;
+  const saasShare = plan.commission_style === 'months_of_mrr' ? 1 : commissionable > 0 ? subAnnual / commissionable : 0;
+  const saasCommissionEffective = rateCommission * saasShare;
+  const saasCommissionBase = commissionBase * saasShare;
 
   const hasDiscount = dOt > 0 || dSub > 0 || (hwList > 0 && dHw > 0);
   const lost = commissionFullEffective - commissionEffective;
@@ -349,6 +365,8 @@ export function calc(plan: CompPlan, deal: DealInput, ptd: PeriodToDate): CalcRe
     commissionFullEffective,
     hardwareCommission,
     saasCommissionEffective,
+    saasCommissionBase,
+    saasRetroBump,
     effectiveRate,
     hasDiscount,
     lost,
@@ -400,15 +418,24 @@ export function periodSummary(plan: CompPlan, ptd: PeriodToDate) {
   };
 }
 
+/** What a stored deal says it was paid. */
+type PaidRow = { commission_base: number; commission_earned: number; hardware_commission?: number; saas_commission?: number };
+
+/** A stored deal's SaaS commission at its base rate. saas_commission is saved
+ *  as the deal was paid then, so any bump in it comes back out. */
+export function saasBaseOf(d: PaidRow): number {
+  const paid = d.commission_earned - (d.hardware_commission ?? 0);
+  return paid > 0 ? ((d.saas_commission ?? 0) * d.commission_base) / paid : 0;
+}
+
 /** Rebuild a period-to-date position from stored deal rows. */
-export function periodToDateFrom(
-  rows: { quota_credit: number; commission_base: number; commission_earned: number; hardware_commission?: number }[],
-): PeriodToDate {
+export function periodToDateFrom(rows: (PaidRow & { quota_credit: number })[]): PeriodToDate {
   return {
     creditBooked: rows.reduce((s, d) => s + d.quota_credit, 0),
     commissionBooked: rows.reduce((s, d) => s + d.commission_base, 0),
     earnedBooked: rows.reduce((s, d) => s + d.commission_earned, 0),
     hardwareBooked: rows.reduce((s, d) => s + (d.hardware_commission ?? 0), 0),
+    saasBooked: rows.reduce((s, d) => s + saasBaseOf(d), 0),
   };
 }
 
@@ -420,7 +447,9 @@ export function periodToDateFrom(
 export type QuarterToDate = {
   /** Discounted new ARR booked this calendar quarter, all deals. */
   saasArrBooked: number;
-  /** Sum of each deal's own saasCommissionEffective this quarter. */
+  /** SaaS commission this quarter, which a percent Quarterly Bonus pays on:
+   *  after a retro bump, on every deal in the period it was reached in.
+   *  See quarterPosition. */
   saasCommissionBooked: number;
 };
 
@@ -552,8 +581,11 @@ export function openingQuarterArr(plan: CompPlan, o: Opening): number {
 export function withPeriodOpening(plan: CompPlan, ptd: PeriodToDate, o: Opening | null, key: string): PeriodToDate {
   if (!o || o.periodKey !== key || !(o.credit > 0)) return ptd;
   const commission = plan.quota_basis === 'arr' ? commissionOnArr(plan, o.credit) : 0;
+  // Only as much as the quarter counts too (withQuarterOpening).
+  const saas = plan.quota_basis === 'arr' ? commissionOnArr(plan, Math.min(o.credit, openingQuarterArr(plan, o))) : 0;
   return {
     ...ptd,
+    saasBooked: (ptd.saasBooked ?? 0) + saas,
     creditBooked: ptd.creditBooked + o.credit,
     commissionBooked: ptd.commissionBooked + commission,
     earnedBooked: ptd.earnedBooked + commission,
@@ -569,6 +601,56 @@ export function withQuarterOpening(plan: CompPlan, qtd: QuarterToDate, o: Openin
   return {
     saasArrBooked: qtd.saasArrBooked + arr,
     saasCommissionBooked: qtd.saasCommissionBooked + commissionOnArr(plan, arr),
+  };
+}
+
+/** A period's SaaS commission as that period pays it: its base commission with
+ *  the retro bump it has reached. Null on any other plan, where each deal's
+ *  own stored figure is already what it pays. */
+export function saasPaid(plan: CompPlan, ptd: PeriodToDate): number | null {
+  if (plan.accelerator_style !== 'retro_bump') return null;
+  const step = periodSummary(plan, ptd).step;
+  return (ptd.saasBooked ?? 0) * (1 + (step?.rate ?? 0) / 100);
+}
+
+/**
+ * The quarter's position from its deals, grouped by the plan's own periods
+ * (three months, or the one quarter), with the starting point added.
+ *
+ * ASSUMPTION: a percent Quarterly Bonus pays on commission after a retro
+ * bump, not before it. Plans don't always say which. So every deal in a period
+ * that reached its accelerator counts at the bumped rate, whichever side of
+ * the line it was booked on, and the order deals were booked in never changes
+ * the bonus. A flat-dollar bonus doesn't read commission, so this never
+ * affects it.
+ *
+ * `plan` on a period is the plan as it read then, where that's known.
+ */
+export function quarterPosition(
+  plan: CompPlan,
+  periods: { key: string; plan?: CompPlan; rows: (PaidRow & { quota_credit: number; arr: number; saas_commission: number })[] }[],
+  saved: Opening | null,
+  quarterKey: string,
+): QuarterToDate {
+  const qtd = withQuarterOpening(plan, quarterToDateFrom(periods.flatMap((p) => p.rows)), saved, quarterKey);
+  if (plan.accelerator_style !== 'retro_bump') return qtd;
+  let saas = qtd.saasCommissionBooked;
+  for (const { key, plan: own = plan, rows } of periods) {
+    const paying = planForPeriod(own, currentOpening(saved, key));
+    // Swap what was saved deal by deal for what the period pays.
+    const saved0 = withPeriodOpening(plan, { ...periodToDateFrom([]), saasBooked: 0 }, saved, key).saasBooked ?? 0;
+    const asSaved = rows.reduce((n, d) => n + d.saas_commission, 0) + saved0;
+    saas += (saasPaid(paying, withPeriodOpening(paying, periodToDateFrom(rows), saved, key)) ?? 0) - asSaved;
+  }
+  return { ...qtd, saasCommissionBooked: saas };
+}
+
+/** The quarter with one more deal closed in it, any retro bump it unlocks on
+ *  the period's earlier deals included. */
+export function addToQuarter(q: QuarterToDate, r: CalcResult): QuarterToDate {
+  return {
+    saasArrBooked: q.saasArrBooked + r.subAnnual,
+    saasCommissionBooked: q.saasCommissionBooked + r.saasCommissionEffective + r.saasRetroBump,
   };
 }
 
@@ -708,8 +790,9 @@ export function pipeline(plan: CompPlan, ptd: PeriodToDate, qtd: QuarterToDate |
       commissionBooked: p.commissionBooked + r.commissionBase,
       earnedBooked: p.earnedBooked + r.commissionEffective,
       hardwareBooked: (p.hardwareBooked ?? 0) + r.hardwareCommission,
+      saasBooked: (p.saasBooked ?? 0) + r.saasCommissionBase,
     };
-    if (q) q = { saasArrBooked: q.saasArrBooked + r.subAnnual, saasCommissionBooked: q.saasCommissionBooked + r.saasCommissionEffective };
+    if (q) q = addToQuarter(q, r);
   }
   const steps = acceleratorSteps(plan);
   const before = stepIndexAt(steps, ptd.creditBooked);

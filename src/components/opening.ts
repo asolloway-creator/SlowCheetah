@@ -16,6 +16,7 @@ import {
   DEMO_QTD,
   isFixedTier,
   kickerTierAt,
+  addToQuarter,
   kickerTierValue,
   paysHardware,
   periodSummary,
@@ -110,7 +111,7 @@ export function outcome(plan: CompPlan, deal: DealInput, ptd: PeriodToDate) {
   // price, so discount never changes whether you cross.
   let safeDiscountPct: number | null = null;
   if (plan.quota_basis === 'arr' && r.stepFull > r.stepBefore && r.subMrrList > 0) {
-    const roomDollars = acceleratorSteps(plan)[r.stepFull].threshold - ptd.creditBooked;
+    const roomDollars = acceleratorSteps(plan)[r.stepFull].threshold - (ptd.rateCredit ?? ptd.creditBooked);
     const listAnnual = r.subMrrList * 12;
     // Full price crosses it by construction, so listAnnual >= roomDollars.
     safeDiscountPct = Math.min(100, Math.max(0, round2(100 * (1 - roomDollars / listAnnual))));
@@ -178,7 +179,7 @@ export function crossEffect(plan: CompPlan, o: Outcome, qtd: QuarterToDate): Cro
   // A tier is lost when full price reaches a higher one than the discount
   // does; tiers rank by attainment, whatever each one pays.
   const costsATier = tierAtFull !== null && (tierAtActual === null || tierAtFull.attainmentPct > tierAtActual.attainmentPct);
-  const saasBase = qtd.saasCommissionBooked + r.saasCommissionEffective;
+  const saasBase = addToQuarter(qtd, r).saasCommissionBooked;
   const held = kickerTierValue(tierAtActual, saasBase);
   const value = costsATier ? round2(Math.max(0, kickerTierValue(tierAtFull, saasBase) - held)) : round2(held);
   return { tierAtFull, tierAtActual, tierAtBooked, costsATier, value };
@@ -673,6 +674,10 @@ export function outcomeCopy(plan: CompPlan, deal: DealInput, o: Outcome, ptd: Pe
         : 'Full price, full credit.';
       const lands = `This lands the ${noun} at ${fmtCredit(plan, r.creditAfter)}`;
       const ahead = nextStep ?? stepAt(0);
+      // An early deal reopened after later ones crossed: it keeps the rate it closed at.
+      if (!r.isAccelerated && plan.accelerator_style === 'rate_switch' && r.creditAfter >= ahead.threshold) {
+        return { ...base, secondary: null, sentence: `${opener} It closed before your accelerator, so it stays at ${rateLabel}.`, detail: null };
+      }
       const toGo = fmtCredit(plan, Math.max(0, ahead.threshold - r.creditAfter));
       const aheadRate = fmtRateShort(plan, ahead.rate);
       // No safe-discount clause here: "held" means this deal's price was

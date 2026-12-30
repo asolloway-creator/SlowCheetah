@@ -7,6 +7,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
   calc,
   LOST_REASONS,
+  saasBaseOf,
+  saasPaid,
   type LostReason,
   periodLabel,
   type CompPlan,
@@ -19,6 +21,7 @@ import {
 import { fmt, fmtCredit, fmtMoney, fmtRatePct, periodNoun, revUnit, revWord, toRev } from '@/lib/format';
 import QuotaLine from '@/components/QuotaLine';
 import { closeWith } from '@/lib/closeout';
+import { rebookedAt, withoutDeal } from '@/lib/rollover';
 import DealForm from '@/components/DealForm';
 import Outcome from '@/components/Outcome';
 import DiscountSlider from '@/components/DiscountSlider';
@@ -108,6 +111,9 @@ const DISC_LABEL: Record<DiscKey, string> = { subscriptionDiscountPct: 'Subscrip
 type AccountDraft = { id: string | null; name: string; oneDecision: boolean; from?: { kind: 'quote' | 'deal'; id: string } | null };
 type BookMeta = { name?: string; bookedOn?: string; account?: AccountDraft | { id: string } | null };
 
+/** One empty list, so leaving `booked` out never reads as a change. */
+const NO_DEALS: DealRow[] = [];
+
 /** A booked deal's lines, as the card holds them. */
 function dealFromRow(row: DealRow): DealInput {
   return {
@@ -149,6 +155,7 @@ export default function DealStage({
   onUpdateDeal,
   calendar,
   lastPtd = null,
+  booked = NO_DEALS,
   targets,
   usual,
   stats,
@@ -183,6 +190,8 @@ export default function DealStage({
   calendar?: { today: string; periodStart: string; lastStart: string };
   /** Where the period just ended stands, for a deal booked into it late. */
   lastPtd?: PeriodToDate | null;
+  /** The rep's booked deals: where one being changed falls among them decides its rate. */
+  booked?: DealRow[];
   /** The rep's own discount targets, shown where each discount is typed. */
   targets?: Targets;
   /** What the rep usually gives per line, from their booked deals. */
@@ -272,24 +281,28 @@ export default function DealStage({
   const ptdBooked = useMemo<PeriodToDate>(() => {
     const base = late && lastPtd ? lastPtd : ptdIn;
     if (!editing || !calendar) return base;
-    const rowLate = localDay(editing.row.created_at) < calendar.periodStart;
-    if (rowLate !== late) return base;
-    const r = editing.row;
-    return {
-      ...base,
-      creditBooked: Math.max(0, base.creditBooked - r.quota_credit),
-      commissionBooked: Math.max(0, base.commissionBooked - r.commission_base),
-      earnedBooked: Math.max(0, base.earnedBooked - r.commission_earned),
-      hardwareBooked: Math.max(0, (base.hardwareBooked ?? 0) - (r.hardware_commission ?? 0)),
-    };
-  }, [ptdIn, lastPtd, late, editing, calendar]);
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const { at } = rebookedAt(editing.row, bookedOn || localDay(editing.row.created_at), calendar.today, zone);
+    const period = late ? { start: calendar.lastStart, end: calendar.periodStart } : { start: calendar.periodStart };
+    return withoutDeal(plan, base, editing.row, booked, at, period, zone);
+  }, [plan, ptdIn, lastPtd, late, editing, calendar, booked, bookedOn]);
   const qtdBooked = useMemo<QuarterToDate | null | undefined>(() => {
     if (!editing || !qtdIn) return qtdIn;
-    return {
-      saasArrBooked: Math.max(0, qtdIn.saasArrBooked - editing.row.arr),
-      saasCommissionBooked: Math.max(0, qtdIn.saasCommissionBooked - editing.row.saas_commission),
+    // On a retro plan the deal takes its bumped share out, and the whole
+    // period's bump with it if the line isn't reached without it.
+    const own = calendar && lastPtd && localDay(editing.row.created_at) < calendar.periodStart ? lastPtd : ptdIn;
+    const r = editing.row;
+    const rest = {
+      ...own,
+      creditBooked: own.creditBooked - r.quota_credit,
+      saasBooked: Math.max(0, (own.saasBooked ?? 0) - saasBaseOf(r)),
     };
-  }, [qtdIn, editing]);
+    const share = (saasPaid(plan, own) ?? r.saas_commission) - (saasPaid(plan, rest) ?? 0);
+    return {
+      saasArrBooked: Math.max(0, qtdIn.saasArrBooked - r.arr),
+      saasCommissionBooked: Math.max(0, qtdIn.saasCommissionBooked - share),
+    };
+  }, [plan, qtdIn, ptdIn, lastPtd, calendar, editing]);
   const [bookName, setBookName] = useState(initialEdit?.name ?? startQuote?.name ?? '');
   // "Booked" says its piece and goes, so it never sits on the next deal.
   useEffect(() => {

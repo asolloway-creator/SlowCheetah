@@ -7,10 +7,9 @@ import {
   periodKeyInZone,
   periodToDateFrom,
   planForPeriod,
-  quarterToDateFrom,
+  quarterPosition,
   startOfPeriodInZone,
   withPeriodOpening,
-  withQuarterOpening,
   type CompPlan,
   type Opening,
   type PeriodToDate,
@@ -27,7 +26,7 @@ import {
 } from '@/lib/calc';
 import { dayInZone } from '@/lib/rollover';
 import { withCloseDate } from '@/lib/closeout';
-import type { GoalRow } from '@/lib/history';
+import { periodKeyOfDay, type GoalRow } from '@/lib/history';
 
 /** The rep's own calendar, not the server's — see startOfPeriodInZone's
  *  own comment in calc.ts. Falls back to UTC only on a visitor's very
@@ -404,7 +403,15 @@ export async function getQuarterToDate(userId: string, plan: CompPlan): Promise<
     listDeals(userId, { since: startOfPeriodInZone('quarter', tz) }),
     getOpening(userId),
   ]);
-  return withQuarterOpening(plan, quarterToDateFrom(deals), saved, periodKeyInZone('quarter', tz));
+  // By the plan's own periods, since a retro bump lifts only the one it was
+  // reached in. The current one is always there, for its starting point.
+  const byPeriod = new Map<string, DealRow[]>([[periodKeyInZone(plan.period, tz), []]]);
+  for (const d of deals) {
+    const key = periodKeyOfDay(plan.period, dayInZone(d.created_at, tz));
+    byPeriod.set(key, [...(byPeriod.get(key) ?? []), d]);
+  }
+  const periods = [...byPeriod].map(([key, rows]) => ({ key, rows }));
+  return quarterPosition(plan, periods, saved, periodKeyInZone('quarter', tz));
 }
 
 /** A quote the rep closed as lost, with why, for search and the check-back. */

@@ -217,6 +217,7 @@ export default function PipelineHome({
         demo={false}
         variant="app"
         lastPtd={lastPtd}
+        booked={deals}
         onSave={onSave}
         onUpdateDeal={onUpdateDeal}
         calendar={calendar}

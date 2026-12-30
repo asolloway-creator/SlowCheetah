@@ -4,9 +4,8 @@ import {
   periodSummary,
   periodToDateFrom,
   quarterlyKickerSummary,
-  quarterToDateFrom,
+  quarterPosition,
   withPeriodOpening,
-  withQuarterOpening,
   type CompPlan,
   type Opening,
   type Period,
@@ -249,8 +248,7 @@ export function buildQuarters(plan: CompPlan, periods: PeriodBar[], saved: Openi
     out.push({ key, label: `Q${key.split('-Q')[1]}`, from: i, span: 1, arr: 0, attainment: 0, tier: null, bump: 0, next: null, current: p.current, partial: false });
   });
   for (const q of out) {
-    const rows = periods.slice(q.from, q.from + q.span).flatMap((p) => p.rows);
-    const qtd = withQuarterOpening(plan, quarterToDateFrom(rows), saved, q.key);
+    const qtd = quarterPosition(plan, periods.slice(q.from, q.from + q.span), saved, q.key);
     const s = quarterlyKickerSummary(plan, qtd);
     if (!s) continue;
     // A finished quarter has three months; the current one has had as many as have started.

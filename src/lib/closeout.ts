@@ -1,4 +1,5 @@
 import {
+  addToQuarter,
   acceleratorSteps,
   calc,
   stepIndexAt,
@@ -136,7 +137,9 @@ export function closeWith(plan: CompPlan, ptd: PeriodToDate, qtd: QuarterToDate 
   let lost = 0;
   let givenAway = 0;
   for (const deal of deals) {
-    const r = calc(plan, deal, p);
+    // These come after everything booked, so the whole period decides their
+    // rate; a booked deal being changed (ptd.rateCredit) keeps its own.
+    const r = calc(plan, deal, { ...p, rateCredit: undefined });
     added += r.totalPayoutImpact;
     lost += r.lost;
     givenAway += priceGivenAway(deal);
@@ -146,8 +149,9 @@ export function closeWith(plan: CompPlan, ptd: PeriodToDate, qtd: QuarterToDate 
       commissionBooked: p.commissionBooked + r.commissionBase,
       earnedBooked: p.earnedBooked + r.commissionEffective,
       hardwareBooked: (p.hardwareBooked ?? 0) + r.hardwareCommission,
+      saasBooked: (p.saasBooked ?? 0) + r.saasCommissionBase,
     };
-    if (q) q = { saasArrBooked: q.saasArrBooked + r.subAnnual, saasCommissionBooked: q.saasCommissionBooked + r.saasCommissionEffective };
+    if (q) q = addToQuarter(q, r);
   }
   // What's booked, as the period pays it now (on a retro plan every deal is
   // its base times the bump in force; elsewhere what was earned), plus what
