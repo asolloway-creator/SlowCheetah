@@ -112,8 +112,10 @@ export default function ClosedWon({
               last={prev && prev.count > 0 ? { label: prev.name.split(' ')[0], totals: periodTotals(prev.plan, prev.rows, prev.lift) } : null}
             />
           )}
-          <DealRows plan={plan} bar={bar} timeZone={timeZone} targets={targets} onDelete={onDelete} onEdit={onEdit} onUnbook={onUnbook} />
         </div>
+      </div>
+      <div className="cw-list">
+        <DealRows plan={plan} bar={bar} timeZone={timeZone} targets={targets} onDelete={onDelete} onEdit={onEdit} onUnbook={onUnbook} />
       </div>
     </section>
   );
