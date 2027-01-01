@@ -28,8 +28,8 @@ export default async function PrivacyPage() {
 
         <DocSection title="When you describe your plan">
           <p>
-            What you type or say is sent to an AI service that reads it into your plan’s rules, then it’s discarded. IOI
-            doesn’t store it or write it to logs. If you use the mic, your browser turns your speech into text first, and IOI
+            IOI uses AI to turn what you type or say into your plan’s rules. IOI doesn’t keep your words or write them to
+            logs. If you use the mic, your browser turns your speech into text first, and IOI
             only receives the text.
           </p>
         </DocSection>
@@ -57,7 +57,7 @@ export default async function PrivacyPage() {
         <DocSection title="Who helps run IOI">
           <ul>
             <li>
-              <b>An AI service</b> reads plan descriptions.
+              <b>An outside AI provider</b> reads plan descriptions.
             </li>
             <li>
               <b>A database service</b> stores accounts, saved plans and deals, and anonymous plan rules.

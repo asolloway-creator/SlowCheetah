@@ -49,7 +49,7 @@ export default async function PlansAndPrivacyPage() {
             </li>
           </ul>
           <p>
-            When you describe your plan, an AI service reads your words into those rules. Then they’re discarded.
+            When you describe your plan, IOI uses AI to turn your words into those rules. IOI doesn’t keep your words.
           </p>
         </DocSection>
 
