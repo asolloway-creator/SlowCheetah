@@ -3,7 +3,7 @@
 // Run: npx tsx scripts/test-history.ts
 import { DEMO_PLAN, type CompPlan, type Opening } from '@/lib/calc';
 import type { DealRow } from '@/lib/queries';
-import { buildPeriods, buildQuarters, goalFor, periodKeyOfDay, periodStartOfKey, planAtGoal, type GoalRow } from '@/lib/history';
+import { buildPeriods, buildQuarters, quarterBonusIn, goalFor, periodKeyOfDay, periodStartOfKey, planAtGoal, type GoalRow } from '@/lib/history';
 
 let pass = 0;
 let fail = 0;
@@ -107,6 +107,19 @@ check('a quarter plan makes quarters', periodKeyOfDay('quarter', '2026-11-20') =
 check('a month key starts on the 1st', periodStartOfKey('2026-11') === '2026-11-01');
 const qs = buildPeriods({ ...plan, period: 'quarter', quota: 180000, accelerator_threshold: 180000 }, deals, [], null, NY, today);
 check('a quarter plan reads quarters', qs.length === 1 && qs[0].label === 'Q4' && qs[0].credit === 104100 + 0 && qs[0].count === 5, `${qs.length} ${qs[0]?.credit}`);
+
+// The bonus shown with a month's earnings.
+const bonusPlan: CompPlan = { ...plan, quarterly_kicker: { target: 100000, tiers: [{ attainmentPct: 100, kickerPct: 0, amount: 7000 }] } };
+const yearEnd = buildPeriods(bonusPlan, deals, goals, null, NY, '2027-01-01');
+const yq = buildQuarters(bonusPlan, yearEnd, null);
+const bonusAt = (i: number) => quarterBonusIn(yq, yearEnd, i);
+check('the quarter’s bonus shows on its last month', bonusAt(2)?.amount === 7000 && bonusAt(2)?.label === 'Q4', JSON.stringify(bonusAt(2)));
+check('and on no other month, so it is counted once', bonusAt(0) === null && bonusAt(1) === null && bonusAt(3) === null);
+check('a quarter short of its first tier shows none', (() => {
+  const short = { ...bonusPlan, quarterly_kicker: { ...bonusPlan.quarterly_kicker!, target: 500000 } };
+  const ys = buildPeriods(short, deals, goals, null, NY, '2027-01-01');
+  return quarterBonusIn(buildQuarters(short, ys, null), ys, 2) === null;
+})());
 
 console.log(`\n${pass} passed${fail ? `, ${fail} FAILED` : ''}`);
 if (fail) process.exit(1);

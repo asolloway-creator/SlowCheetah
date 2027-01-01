@@ -4,7 +4,7 @@ import { useState, type CSSProperties } from 'react';
 import { sellsEquipment, type CompPlan, type DealAccount, type Opening } from '@/lib/calc';
 import type { DealRow } from '@/lib/queries';
 import { fmtCredit, fmtDate, fmtMoney, revWord } from '@/lib/format';
-import { buildPeriods, buildQuarters, type GoalRow, type PeriodBar } from '@/lib/history';
+import { buildPeriods, buildQuarters, type GoalRow, type PeriodBar, quarterBonusIn } from '@/lib/history';
 import { dayInZone } from '@/lib/rollover';
 import { offByLine, periodTotals, LINES, lostNow, earnedNow, type Line, type Targets } from '@/components/discounts';
 import AddBooked, { type BookedInput } from '@/components/AddBooked';
@@ -100,7 +100,7 @@ export default function ClosedWon({
           <MonthsChart plan={plan} periods={periods} selected={key} onSelect={setPicked} lens={lens} quarters={quarters} />
         </div>
         <div className="cw-detail">
-          <Stats plan={plan} bar={bar} lens={lens} />
+          <Stats plan={plan} bar={bar} lens={lens} bonus={quarterBonusIn(quarters, periods, at)} />
           {lens === 'discounts' && bar.count > 0 && (
             <DiscountReport
               plan={plan}
@@ -122,7 +122,7 @@ export default function ClosedWon({
 }
 
 /** The period in four numbers: what was booked, against the goal, what it earned and what its discounts cost. (The Discounts lens has its own, in the report below it.) */
-function Stats({ plan, bar, lens }: { plan: CompPlan; bar: PeriodBar; lens: Lens }) {
+function Stats({ plan, bar, lens, bonus }: { plan: CompPlan; bar: PeriodBar; lens: Lens; bonus: { label: string; amount: number } | null }) {
   const empty = bar.count === 0 && bar.before === 0;
   const over = bar.credit - bar.goal;
   return (
@@ -155,6 +155,18 @@ function Stats({ plan, bar, lens }: { plan: CompPlan; bar: PeriodBar; lens: Lens
           <p>{bar.avgOff > 0 ? `${bar.avgOff.toFixed(0)}% average discount` : 'Full price'}</p>
         </div>
       </dl>
+      )}
+      {lens === 'attainment' && bonus && (
+        <dl className="cw-total">
+          <div>
+            <dt>{bonus.label} Quarterly Bonus</dt>
+            <dd>{fmtMoney(bonus.amount)}</dd>
+          </div>
+          <div>
+            <dt>Total with bonus</dt>
+            <dd className="is-green">{fmtMoney(bar.earned + bonus.amount)}</dd>
+          </div>
+        </dl>
       )}
       {lens === 'attainment' && !empty && bar.accelGap !== null && bar.crossingWorth >= 1 && (
         <p className="cw-gap">

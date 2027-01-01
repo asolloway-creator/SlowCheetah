@@ -263,3 +263,14 @@ export function buildQuarters(plan: CompPlan, periods: PeriodBar[], saved: Openi
   }
   return out;
 }
+
+/**
+ * The Quarterly Bonus to show with a month's earnings: on the quarter's last
+ * month only, once a tier is reached, so it's counted once. Nothing for a
+ * quarter that is only partly in IOI, whose total can't be trusted.
+ */
+export function quarterBonusIn(quarters: QuarterBar[], periods: PeriodBar[], at: number): { label: string; amount: number } | null {
+  if (Number(periods[at].start.slice(5, 7)) % 3 !== 0) return null;
+  const q = quarters.find((x) => at >= x.from && at < x.from + x.span);
+  return q && !q.partial && q.bump > 0 ? { label: q.label, amount: q.bump } : null;
+}
