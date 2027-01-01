@@ -15,20 +15,20 @@ export default async function PrivacyPage() {
     <Shell current="/privacy" email={user?.email ?? null} width="plan">
       <Doc
         title="Privacy"
-        lede="IOI is a small, independent tool. This is what it collects, why, and who helps run it. The short version: your deals stay yours, your words are never kept, and your plan is only ever counted anonymously."
+        lede="IOI is a small, independent tool. This is what it collects, why, and who helps run it. The short version: your deals stay yours, your words are never kept, and your pay setup is only ever counted anonymously."
         updated="January 1, 2027"
       >
         <DocSection title="Without an account">
           <p>
-            Without an account you can watch and play with the sample deal, and nothing you do there is kept. Your plan,
-            deals and quotes live in your account once you create one, and confirming your plan files its rules
-            anonymously as described in <Link href="/plans-and-privacy">how IOI handles your plan</Link>.
+            Without an account you can watch and play with the sample deal, and nothing you do there is kept. Your pay setup,
+            deals and quotes live in your account once you create one, and confirming your pay setup files its rules
+            anonymously as described in <Link href="/pay-and-privacy">how IOI handles your pay details</Link>.
           </p>
         </DocSection>
 
-        <DocSection title="When you describe your plan">
+        <DocSection title="When you describe how you’re paid">
           <p>
-            IOI uses AI to turn what you type or say into your plan’s rules. IOI doesn’t keep your words or write them to
+            IOI uses AI to turn what you type or say into the rules and numbers behind your pay. IOI doesn’t keep your words or write them to
             logs. If you use the mic, your browser turns your speech into text first, and IOI
             only receives the text.
           </p>
@@ -36,20 +36,20 @@ export default async function PrivacyPage() {
 
         <DocSection title="With an account">
           <p>
-            Signing in keeps your email address, your plan, the deals and quotes you save and what you’d already booked, so they’re there on any device. Sign-in
+            Signing in keeps your email address, your pay setup, the deals and quotes you save and what you’d already booked, so they’re there on any device. Sign-in
             works by emailed link; there’s no password.
           </p>
         </DocSection>
 
         <DocSection title="Usage">
           <p>
-            IOI records which moments happen: a visit, dragging the discount slider, putting a plan in, booking a deal. It
+            IOI records which moments happen: a visit, dragging the discount slider, setting up how you’re paid, booking a deal. It
             notes the page, the site that sent you and whether you’re on a phone or a computer, tied to a random ID in your
-            browser. Never names, email addresses, plan numbers or deal numbers. There are no advertising or third-party
+            browser. Never names, email addresses, pay numbers or deal numbers. There are no advertising or third-party
             analytics cookies, and IOI doesn’t follow you across other sites.
           </p>
           <p>
-            To keep the plan reader from being abused, IOI counts requests using a scrambled version of your network address
+            To keep the AI reader from being abused, IOI counts requests using a scrambled version of your network address
             that can’t be turned back into it. Those counts are deleted within a day.
           </p>
         </DocSection>
@@ -57,10 +57,10 @@ export default async function PrivacyPage() {
         <DocSection title="Who helps run IOI">
           <ul>
             <li>
-              <b>An outside AI provider</b> reads plan descriptions.
+              <b>An outside AI provider</b> reads what you say about how you’re paid.
             </li>
             <li>
-              <b>A database service</b> stores accounts, saved plans and deals, and anonymous plan rules.
+              <b>A database service</b> stores accounts, saved pay setups and deals, and anonymous copies of pay rules.
             </li>
             <li>
               <b>A hosting service</b> runs the site.
@@ -75,11 +75,11 @@ export default async function PrivacyPage() {
         <DocSection title="Remove or delete">
           <ul>
             <li>
-              <b>Remove my plan</b> on <Link href="/plan">your plan page</Link> removes every plan you’ve confirmed.
+              <b>Remove my pay setup</b> on the <Link href="/pay">How you’re paid page</Link> removes every one you’ve confirmed.
             </li>
             <li>
               <b>Delete my account</b>, below when you’re signed in, removes your account and everything saved with it,
-              including every plan you’ve confirmed. You can also email{' '}
+              including every pay setup you’ve confirmed. You can also email{' '}
               <a href="mailto:privacy@tryioi.com?subject=IOI%3A%20delete%20my%20account">privacy@tryioi.com</a> from the
               address you sign in with, and it’s done within 30 days.
             </li>
@@ -90,7 +90,7 @@ export default async function PrivacyPage() {
         <DocSection title="The rest">
           <p>
             IOI isn’t meant for anyone under 18. If this policy changes, the new version goes here with a new date, and a
-            change in how plans are used will be announced on the site first.
+            change in how pay setups are used will be announced on the site first.
           </p>
         </DocSection>
       </Doc>

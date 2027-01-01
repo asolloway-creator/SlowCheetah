@@ -114,7 +114,7 @@ export default function HowItWorks() {
                 </div>
               </div>
               <div className="still-card still-b still-readback">
-                <p className="still-readback-h">Here&rsquo;s your plan.</p>
+                <p className="still-readback-h">Here&rsquo;s how you&rsquo;re paid.</p>
                 {readbackGroups.map((g) => (
                   <div key={g.title} className="still-group">
                     <p className="cap-group-h">{g.title}</p>

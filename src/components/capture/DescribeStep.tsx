@@ -12,12 +12,16 @@ import { MicButton } from './Dictation';
  */
 
 const GUIDED = [
-  { key: 'quota', label: 'What’s your quota, and what counts toward it?', example: 'For example: $150K of new ARR a quarter', required: true },
-  { key: 'pays', label: 'What does a deal pay you?', example: 'For example: 10% of first-year value. Setup fees count at half.', required: true },
-  { key: 'more', label: 'What changes when you hit quota, or go past it?', example: 'For example: every deal after quota pays 15%.', required: true },
-  { key: 'else', label: 'Anything else?', example: 'For example: a 10% bonus on the quarter at 110%. Capped at 2x target.', required: false, hint: 'Bonuses, caps, clawbacks, when you’re paid. Optional.' },
+  { key: 'quota', short: 'Quota', label: 'What’s your quota, and what counts toward it?', example: '$150K of new ARR a quarter', required: true },
+  { key: 'pays', short: 'A deal pays', label: 'What does a deal pay you?', example: '10% of first-year value. Setup fees count at half.', required: true },
+  { key: 'more', short: 'Past quota', label: 'What changes when you hit quota, or go past it?', example: 'Every deal after quota pays 15%.', required: true },
+  { key: 'else', short: 'Extras', label: 'Anything else?', example: 'A 10% bonus on the quarter at 110%.', required: false, hint: 'Bonuses, caps, clawbacks, when you’re paid. Optional.' },
 ] as const;
 const PART_MAX = Math.floor(MAX_DESCRIPTION / GUIDED.length) - 20;
+const EXAMPLE: Record<string, string> = Object.fromEntries(GUIDED.map((q) => [q.key, q.example]));
+
+/** The figures in an answer, echoed back as typed: no reading of what they mean. */
+const figures = (text: string) => [...text.matchAll(/\$?\d(?:[\d,.]*\d)?(?:\s?%|[kKmMxX]\b)?/g)].map((m) => m[0]).slice(0, 3).join(' · ');
 
 export type DescribeMessage = { tone: 'info' | 'error'; text: string } | null;
 
@@ -35,6 +39,9 @@ export default function DescribeStep({
   titled?: boolean;
 }) {
   const [parts, setParts] = useState<Record<string, string>>({});
+  // The made-up answers are in the fields, untouched: say so.
+  const example = GUIDED.every((q) => parts[q.key] === q.example);
+  const started = GUIDED.some((q) => (parts[q.key] ?? '').trim());
 
   const guidedText = GUIDED.filter((q) => (parts[q.key] ?? '').trim())
     .map((q) => `${q.label} ${parts[q.key].trim()}`)
@@ -58,6 +65,23 @@ export default function DescribeStep({
         </>
       )}
 
+        <p className="cap-try">
+          {example ? (
+            <>
+              These answers are made up. Change them to yours before you save anything.{' '}
+              <button type="button" className="btn-text" onClick={() => setParts({})} disabled={busy}>
+                Clear
+              </button>
+            </>
+          ) : (
+            !started && (
+              <button type="button" className="btn-text" onClick={() => setParts(EXAMPLE)} disabled={busy}>
+                Use an example
+              </button>
+            )
+          )}
+        </p>
+
         <ol className="cap-guided">
           {GUIDED.map((q, i) => (
             <li key={q.key} className="cap-q">
@@ -74,7 +98,7 @@ export default function DescribeStep({
                   className="cap-text"
                   rows={2}
                   maxLength={PART_MAX}
-                  placeholder={q.example}
+                  placeholder={`For example: ${q.example.charAt(0).toLowerCase()}${q.example.slice(1)}`}
                   value={parts[q.key] ?? ''}
                   disabled={busy}
                   onChange={(e) => setParts((p) => ({ ...p, [q.key]: e.target.value }))}
@@ -90,6 +114,20 @@ export default function DescribeStep({
           ))}
         </ol>
 
+      {started && (
+        <dl className="cap-shape" aria-label="Your pay setup so far">
+          {GUIDED.map((q) => {
+            const text = (parts[q.key] ?? '').trim();
+            return (
+              <div key={q.key} className={text ? 'is-in' : undefined}>
+                <dt>{q.short}</dt>
+                <dd>{text ? figures(text) || 'Noted' : q.required ? 'Not yet' : 'Optional'}</dd>
+              </div>
+            );
+          })}
+        </dl>
+      )}
+
       {message && (
         <p className={`cap-msg${message.tone === 'error' ? ' is-error' : ''}`} role={message.tone === 'error' ? 'alert' : 'status'}>
           {message.text}
@@ -101,10 +139,10 @@ export default function DescribeStep({
           {busy ? (
             <>
               <span className="cap-spinner" aria-hidden="true" />
-              Reading your plan
+              Reading it back
             </>
           ) : (
-            'Read my plan'
+            'Read it back'
           )}
         </button>
         <button type="button" className="btn-text" onClick={onForm} disabled={busy}>
@@ -118,7 +156,7 @@ export default function DescribeStep({
         </svg>
         <span>
           Leave out your company and anything that identifies you. An AI reads your words, then they’re discarded. IOI
-          keeps only your plan’s rules.
+          keeps only the rules and numbers.
         </span>
       </p>
     </form>

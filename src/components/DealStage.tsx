@@ -34,7 +34,7 @@ import QuotesRail, { quoteLabel } from '@/components/QuotesRail';
 import AccountPicker, { type AccountChoice } from '@/components/AccountPicker';
 import { track, trackOnce, type TrackContext } from '@/lib/track';
 import type { DealRow, LostQuote } from '@/lib/queries';
-import { type LineStats, type Targets, type Usual } from '@/components/discounts';
+import { isReflex, type LineStats, type Targets, type Usual } from '@/components/discounts';
 import {
   EMPTY,
   SAMPLE,
@@ -974,6 +974,20 @@ export default function DealStage({
     </p>
   ) : null;
 
+  // The discount to hold to on the subscription: the company's limit or the
+  // rep's target, whichever binds, else what they usually give.
+  const limit = plan.limits?.software;
+  const target = targets?.software;
+  const habit = isReflex(stats?.software) ? undefined : usual?.software;
+  const anchor: { pct: number; words: string } | null =
+    limit !== undefined && (target === undefined || limit <= target)
+      ? { pct: limit, words: `your company’s ${fmtRatePct(limit)} limit` }
+      : target !== undefined
+        ? { pct: target, words: `your ${fmtRatePct(target)} target` }
+        : habit !== undefined
+          ? { pct: Math.round(habit), words: `your usual ${fmtRatePct(Math.round(habit))}` }
+          : null;
+
   const slider = (
     <DiscountSlider
       size="lg"
@@ -1022,6 +1036,7 @@ export default function DealStage({
       hint={showcase ? show.hint : ''}
       // On a deal that crosses either way, "Try 0%" argues with the line.
       zeroPrompt={!showcase && lineKind !== 'accelerator'}
+      anchor={anchor}
     />
   );
 
@@ -1129,7 +1144,7 @@ export default function DealStage({
                   </div>
                 )}
 
-                {empty && !showcase && app ? null : empty && !showcase ? (
+                {empty && !showcase && !app ? (
                   <div className="dc-sec dc-start">
                     <p className="dc-start-label">
                       <span className="sq sq-pays" aria-hidden="true" />
@@ -1150,7 +1165,7 @@ export default function DealStage({
                 ) : app ? (
                   <div className="dc-sec">
                     {basisLine}
-                    <DealResult plan={plan} deal={deal} ptd={ptd} o={o} copy={copy} kicker={xCopy} lastPeriod={late} change={heldChange} />
+                    <DealResult plan={plan} deal={deal} ptd={ptd} qtd={qtd} o={o} copy={copy} kicker={xCopy} lastPeriod={late} change={heldChange} />
                   </div>
                 ) : (
                   <>
@@ -1365,9 +1380,9 @@ export default function DealStage({
               {/* After the story, never between a verdict and the control that acts on it. */}
               {showcase && (
                 <footer className="dc-promo">
-                  <p>Every plan has a line like this. Put yours in and see where it is.</p>
+                  <p>Where’s your line? Tell IOI how you’re paid and see.</p>
                   <Link className="btn btn-sun" href="/signup">
-                    Put your plan in
+                    See your own numbers
                   </Link>
                 </footer>
               )}
@@ -1439,6 +1454,7 @@ export default function DealStage({
               figureText={copy.figureText}
               tone={copy.figureTone}
               hidden={copy.figure === null}
+              cost={app && o.atStake >= 0.005 ? fmtMoney(o.atStake) : null}
             />
           )}
           {app && afterNode && <div className="ds-after">{afterNode}</div>}

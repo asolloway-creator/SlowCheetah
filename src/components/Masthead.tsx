@@ -10,7 +10,7 @@ import Wordmark from '@/components/Wordmark';
  * Signed in: everything happens on one page (the home page), so the bar is
  * just the account menu: their plan, sign out. Signed out:
  * "How it works" (on the home page) or a way home, "Sign in" for an account
- * you have, and "Put your plan in", which creates one (/signup). A plan lives
+ * you have, and "See your numbers", which creates one (/signup). A plan lives
  * in an account; nothing is kept in the browser.
  */
 export default function Masthead({ current, email }: { current: string; email: string | null }) {
@@ -37,7 +37,7 @@ export default function Masthead({ current, email }: { current: string; email: s
             </NavLink>
             {current !== '/signup' && (
               <Link className="btn btn-primary" href="/signup">
-                Put your plan in
+                See your numbers
               </Link>
             )}
           </div>

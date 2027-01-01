@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import AppShell, { type View } from '@/components/app/AppShell';
-import { NAV_COOKIE } from '@/components/app/nav';
+import { NAV_COOKIE, navChoice } from '@/components/app/nav';
 
 /**
  * What a view shows while its numbers load: the frame, already on the right
@@ -8,7 +8,7 @@ import { NAV_COOKIE } from '@/components/app/nav';
  * answers at once instead of waiting on a blank click.
  */
 export default async function ViewLoading({ view }: { view: View }) {
-  const pinned = (await cookies()).get(NAV_COOKIE)?.value === '1';
+  const pinned = navChoice((await cookies()).get(NAV_COOKIE)?.value);
   const blocks = view === 'deals' ? 3 : view === 'home' ? 3 : 2;
   return (
     <AppShell view={view} email="" pinned={pinned}>

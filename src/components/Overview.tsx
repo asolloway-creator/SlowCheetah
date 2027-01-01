@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type CSSProperties } from 'react';
+import Link from 'next/link';
 import type { DealRow } from '@/lib/queries';
 import {
   needsQuarterArr,
@@ -11,24 +12,28 @@ import {
   stepRatePct,
   type Calendar,
   type CompPlan,
+  type DealAccount,
   type Opening,
   type OpeningInput,
   type PeriodToDate,
   type QuarterToDate,
+  type Quote,
 } from '@/lib/calc';
+import { closeLine, closeUnits, closeWith, withCloseDate } from '@/lib/closeout';
 import { standing } from '@/components/opening';
 import { fmtCredit, fmtMoney, fmtRatePct, fmtRateShort, periodNoun } from '@/lib/format';
 import QuotaLine from '@/components/QuotaLine';
 import MonthRecap from '@/components/MonthRecap';
 import QuarterStrip from '@/components/QuarterStrip';
-import type { QuarterView } from '@/lib/rollover';
+import { nextPeriodStart, type QuarterView } from '@/lib/rollover';
 import { earnedNow, lostNow, rateLift, type Targets } from '@/components/discounts';
 import OpeningFields from '@/components/OpeningFields';
 
 /**
- * The top of the workspace: one plain sentence on the nearest thing the rep
- * can win or lose (standing() in opening.ts, its number the one highlight on
- * the page), then the numbers they check every time: booked toward quota on
+ * The top of the workspace: the nearest thing the rep can win or lose, said
+ * large (standing() in opening.ts, its number the biggest thing on the page),
+ * with the way to act on it and what the period has paid so far and would pay
+ * with their open quotes. Then the numbers they check every time: booked toward quota on
  * its line with the accelerator steps, the Quarterly Bonus when the plan has
  * one, and commission booked this period. What they'd booked before IOI sits
  * under it, asked for until it's known.
@@ -47,6 +52,9 @@ export default function Overview({
   quarter = null,
   lastCredit = 0,
   needs,
+  quotes = [],
+  accounts = [],
+  deskHref,
 }: {
   /** The plan as it pays this period (planForPeriod): the numbers here. */
   plan: CompPlan;
@@ -60,8 +68,13 @@ export default function Overview({
   quarter?: QuarterView | null;
   /** Quota credit the period just ended came to (for the recap). */
   lastCredit?: number;
-  /** What needs the rep first, under the quarter and above the month's numbers. */
+  /** What needs the rep first, under the headline; nothing when nothing does. */
   needs?: React.ReactNode;
+  /** Open quotes, for what the period would pay if they close. */
+  quotes?: Quote[];
+  accounts?: DealAccount[];
+  /** A fresh deal desk. */
+  deskHref: string;
   ptd: PeriodToDate;
   qtd: QuarterToDate | null;
   opening: Opening | null;
@@ -84,18 +97,25 @@ export default function Overview({
     return n + l.software + l.services + l.hardware;
   }, 0);
   const keptShare = paid + lost > 0 ? paid / (paid + lost) : 1;
+  // What the open quotes that can close this period would add on top: the
+  // forecast's own "Everything" line on Pipeline, less what's booked.
+  const end = nextPeriodStart(plan.period, calendar.periodStart);
+  const open = closeLine(plan, ptd, qtd, closeUnits(quotes.map((q) => withCloseDate(q, end)), accounts), 'all');
+  const openCount = open.units.reduce((n, u) => n + u.quotes.length, 0);
+  const withOpen = paid + open.commission - closeWith(plan, ptd, qtd, []).commission;
+  const days = calendar.daysLeft === 1 ? 'Last day' : `${calendar.daysLeft} days left`;
 
   return (
     <section className="ov" aria-labelledby="ov-h">
-      <div className="ov-head">
-        <div className="ov-title">
+      <div className="ov-hero">
+        <div className="ov-hero-main">
           <h2 id="ov-h" className="ov-h">
-            {label}
+            {label} · {days}
           </h2>
           <p className="ov-status">
             {s.head.map((h, i) =>
               h.hl ? (
-                <mark key={i} className="ov-hl">
+                <mark key={i} className={`ov-hl${/^[\d$]/.test(h.text) ? ' is-figure' : ''}`}>
                   {h.text}
                 </mark>
               ) : (
@@ -103,6 +123,26 @@ export default function Overview({
               ),
             )}
           </p>
+          <p className="ov-lede">{s.lede}</p>
+        </div>
+        <div className="ov-hero-side">
+          <Link href={deskHref} className="btn ov-price">
+            Price a deal
+          </Link>
+          <dl className="ov-sofar">
+            <div>
+              <dt>Earned this {noun}</dt>
+              <dd>{fmtMoney(paid)}</dd>
+            </div>
+            {openCount > 0 && (
+              <div>
+                <dt>
+                  If your {openCount === 1 ? 'open quote closes' : `${openCount} open quotes close`}
+                </dt>
+                <dd>{fmtMoney(withOpen)}</dd>
+              </div>
+            )}
+          </dl>
         </div>
       </div>
 
@@ -114,6 +154,7 @@ export default function Overview({
           qtd={qtd}
           quarter={quarter}
           quarterDaysLeft={calendar.quarterDaysLeft}
+          said={s.bonusNext}
           recap={<MonthRecap embedded plan={plan} deals={deals} today={calendar.today} periodStart={calendar.periodStart} targets={targets} lastCredit={lastCredit} />}
         />
       ) : (
@@ -393,7 +434,7 @@ function RateThisPeriod({
     return (
       <p className="quota-start ov-rate">
         Your rate in {label}: <b>{fmtRatePct(plan.base_rate)}</b>
-        {adjusted && <> (plan {fmtRatePct(basePlan.base_rate)})</>}.{' '}
+        {adjusted && <> (usually {fmtRatePct(basePlan.base_rate)})</>}.{' '}
         <button
           type="button"
           className="btn-text"
@@ -424,7 +465,7 @@ function RateThisPeriod({
         </span>
       </label>
       <p className="field-note">
-        Before any accelerator, as your latest commission statement shows it. Your plan says {fmtRatePct(basePlan.base_rate)}; a
+        Before any accelerator, as your latest commission statement shows it. You told IOI {fmtRatePct(basePlan.base_rate)}; a
         monthly adjustment like a referral bonus moves it.
       </p>
       {error && (
@@ -438,7 +479,7 @@ function RateThisPeriod({
         </button>
         {adjusted && (
           <button type="button" className="btn-text" disabled={busy} onClick={() => void save(null)}>
-            Use the plan&rsquo;s {fmtRatePct(basePlan.base_rate)}
+            Use my usual {fmtRatePct(basePlan.base_rate)}
           </button>
         )}
         <button type="button" className="btn-text" disabled={busy} onClick={() => setOpen(false)}>

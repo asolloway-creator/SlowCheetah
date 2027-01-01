@@ -360,7 +360,7 @@ export default function DevScreens({ view, tab = 'home', open = {} }: { view: st
   }
   if (view === 'plan' || view === 'plan-new') {
     return (
-      <Shell current="/plan" email={EMAIL} width="plan">
+      <Shell current="/pay" email={EMAIL} width="plan">
         <PlanCapture current={view === 'plan' ? PLAN : null} onSave={ok} onOpening={ok} onSetup={ok} account />
       </Shell>
     );

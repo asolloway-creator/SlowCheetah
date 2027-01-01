@@ -84,6 +84,8 @@ export default function PipelineTable({
   const [sort, setSort] = useState<{ key: Key; dir: 1 | -1 }>({ key: 'attention', dir: 1 });
   const [asking, setAsking] = useState<Set<string>>(new Set());
   const [losing, setLosing] = useState<string | null>(null);
+  // On a phone a row shows what to act on; the rest is one tap away.
+  const [full, setFull] = useState<string | null>(null);
   if (!rows.length) return null;
 
   const val = (r: PipelineRow, k: Key): number | string => {
@@ -204,7 +206,7 @@ export default function PipelineTable({
               const tone: BarTone = st ? st.tier : 'ghost';
               return (
                 <Fragment key={u.key}>
-                  <tr className={r.must ? 'is-must' : undefined}>
+                  <tr className={`pt-row${r.must ? ' is-must' : ''}${full === u.key ? ' is-full' : ''}`}>
                     <th scope="row" className="pt-name">
                       <Link href={openHref(u.quotes[0].id)} className="as-deal-link">
                         {u.label || 'Unnamed quote'}
@@ -213,15 +215,18 @@ export default function PipelineTable({
                       {r.carriedFrom && <span className="co-carried">From {r.carriedFrom}</span>}
                       {r.habit && (
                         <span className="pt-sub pt-habit" title={r.habit.abs ? undefined : `Your usual ${LINE_WORD[r.habit.line]} discount is ${r.habit.usual}%`}>
-                          {LINE_WORD[r.habit.line]} {Math.round(r.habit.pct)}% off{r.habit.abs ? ': ' : `, ${Math.round(r.habit.pct - r.habit.usual)} points over your usual: `}<b>{fmtMoney(Math.round(r.habit.extra))}</b>{r.habit.abs ? ' of commission' : ''}
+                          {LINE_WORD[r.habit.line]} {Math.round(r.habit.pct)}% off: <b>{fmtMoney(Math.round(r.habit.extra))}</b> {r.habit.abs ? 'of commission' : 'more than usual'}
                         </span>
                       )}
                       {group && <span className="pt-sub">{u.quotes.length} deals, one decision</span>}
                       {u.mixed && <span className="pt-sub">its deals had different calls, the most cautious is used</span>}
                       {u.pushes > 0 && <span className="pt-sub">pushed {u.pushes === 1 ? 'once' : u.pushes === 2 ? 'twice' : `${u.pushes} times`}</span>}
                       {r.carriedFrom && r.was && u.forecast === null && <span className="pt-sub">you called it {r.was} in {r.carriedFrom}</span>}
+                      <button type="button" className="pt-more" aria-expanded={full === u.key} onClick={() => setFull(full === u.key ? null : u.key)}>
+                        {full === u.key ? 'Less' : 'Details'}
+                      </button>
                     </th>
-                    <td className="pt-r" data-label="Size">
+                    <td className="pt-r pt-extra" data-label="Size">
                       {fmtCredit(plan, h.credit)}
                     </td>
                     <td className="pt-r" data-label="Pays">
@@ -230,7 +235,7 @@ export default function PipelineTable({
                         {r.unlocks >= 1 && <span className="pt-sub">{fmtMoney(r.unlocks)} of it unlocked</span>}
                       </div>
                     </td>
-                    <td className="pt-q" data-label="Toward quota">
+                    <td className="pt-q pt-extra" data-label="Toward quota">
                       <div className="pt-cell">
                         {st ? (
                           <>
@@ -276,7 +281,7 @@ export default function PipelineTable({
                         <input type="date" value={u.closeDate ?? ''} onChange={(e) => onCloseDate(h, e.target.value || null)} />
                       </label>
                     </td>
-                    <td data-label="Open">
+                    <td className="pt-extra" data-label="Open">
                       <div className="pt-cell">
                         {h.age}d
                         <span className="pt-sub">{h.idle === 0 ? 'touched today' : `touched ${h.idle}d ago`}</span>

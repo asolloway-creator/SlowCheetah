@@ -352,6 +352,8 @@ export type Standing = {
   lede: string;
   /** Where they stand this period, one line. */
   note: string;
+  /** The headline is the distance to a Quarterly Bonus not yet reached. */
+  bonusNext?: boolean;
 };
 
 /**
@@ -395,8 +397,9 @@ export function standing(plan: CompPlan, ptd: PeriodToDate, qtd: QuarterToDate |
   if (k && !k.tier && k.nextTier && bonusLeft <= accelLeft) {
     return {
       head: [{ text: fmtRev(plan, k.toNextTierArr), hl: true }, { text: ` more new ${revWord(plan)} unlocks your ${name(k.nextTier)}.` }],
-      lede: `Worth ${worth(k.nextTier)}. Your next quote can win it or lose it. ${ask}`,
+      lede: `Worth ${worth(k.nextTier)}. ${ask}`,
       note,
+      bonusNext: true,
     };
   }
 
@@ -670,7 +673,7 @@ export function outcomeCopy(plan: CompPlan, deal: DealInput, o: Outcome, ptd: Pe
     }
     case 'held': {
       const opener = r.hasDiscount
-        ? 'That discount costs you nothing on this plan. Full commission, full credit.'
+        ? 'That discount costs you nothing. Full commission, full credit.'
         : 'Full price, full credit.';
       const lands = `This lands the ${noun} at ${fmtCredit(plan, r.creditAfter)}`;
       const ahead = nextStep ?? stepAt(0);
@@ -718,7 +721,7 @@ export function appSliderCaption(deal: DealInput, r: CalcResult): string {
 export function oneTimeCopy(plan: CompPlan, deal: DealInput, otCost: number): string {
   const what = 'One-time charges';
   if (plan.commission_style !== 'percent' || plan.one_time_weight === 0) {
-    return 'Discounts here cost you nothing on this plan.';
+    return 'Discounts here cost you nothing.';
   }
   if (deal.oneTimeDiscountPct > 0) return `${fmtPctShort(deal.oneTimeDiscountPct)} off ${what.toLowerCase()} costs you ${fmtMoney(otCost)}.`;
   return `${what} count at ${fmtPctShort(plan.one_time_weight)} toward your commission.`;
@@ -730,11 +733,11 @@ export function hardwareCopy(plan: CompPlan, deal: DealInput, hwCost: number): s
   const off = deal.hardwareDiscountPct ?? 0;
   if (off > 0 && hwCost > 0) return `${fmtPctShort(off)} off equipment costs you ${fmtMoney(hwCost)}.`;
   if (!paysHardware(plan)) {
-    if (plan.commission_style !== 'percent' || plan.one_time_weight === 0) return 'Equipment counts nothing on this plan, so discounts here cost you nothing.';
+    if (plan.commission_style !== 'percent' || plan.one_time_weight === 0) return 'Equipment counts nothing toward your pay, so discounts here cost you nothing.';
     return `Equipment counts at ${fmtPctShort(plan.one_time_weight)} toward your commission, like services.`;
   }
   const rate = plan.hardware_rate ?? 0;
-  if (rate === 0) return 'Equipment pays nothing on this plan, so discounts here cost you nothing.';
+  if (rate === 0) return 'Equipment pays you nothing, so discounts here cost you nothing.';
   return `Equipment pays a flat ${fmtPctShort(rate)}, accelerator or not.`;
 }
 

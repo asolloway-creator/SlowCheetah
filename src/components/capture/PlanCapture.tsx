@@ -35,10 +35,10 @@ type Step = 'summary' | 'describe' | 'check' | 'form' | 'saved';
 
 const MESSAGES = {
   too_vague: 'We need a bit more to go on. Tell us what counts toward your quota, what a deal pays you, and what changes when you hit it.',
-  document: 'That looks like text from a plan document. Tell us how you get paid in your own words instead, and leave the document out.',
-  not_a_plan: 'That doesn’t read like a pay plan. Tell us how your commission works.',
-  busy: 'We’re reading a lot of plans right now. Give it a minute and try again.',
-  unavailable: 'Reading plans is paused right now. You can fill in the numbers yourself instead.',
+  document: 'That looks copied from a company document. Tell us how you’re paid in your own words instead, and leave the document out.',
+  not_a_plan: 'That doesn’t read like how someone is paid. Tell us how your commission works.',
+  busy: 'We’re reading a lot of these right now. Give it a minute and try again.',
+  unavailable: 'The AI reader is paused right now. You can fill in the numbers yourself instead.',
   too_long: 'That’s a little long. Keep it to the rules and the numbers.',
   refused: 'We couldn’t read that one. Try rewording it, or fill in the numbers yourself.',
   failed: 'We couldn’t read that one. Try again, or fill in the numbers yourself.',
@@ -139,7 +139,7 @@ export default function PlanCapture({
       return false;
     }
     if (out.kind !== 'plan') {
-      setCorrectMsg('That doesn’t read like a change to your plan. Say what to change, like “it’s 12% after quota.”');
+      setCorrectMsg('That doesn’t read like a change to how you’re paid. Say what to change, like “it’s 12% after quota.”');
       return false;
     }
     setRecord(out.read.record);
@@ -225,11 +225,11 @@ export default function PlanCapture({
     return (
       <div className={compact ? 'cap-form is-compact' : 'cap-form'}>
         <button type="button" className="btn-text cap-back" onClick={() => setStep(record ? 'check' : current && !compact ? 'summary' : 'describe')}>
-          &larr; {record ? 'Back to your plan' : current && !compact ? 'Back' : 'Describe it instead'}
+          &larr; {record ? 'Back to how you’re paid' : current && !compact ? 'Back' : 'Describe it instead'}
         </button>
         <PlanSentence plan={start} demo={!account} onSave={saveForm} trackAs={ctx} />
         <p className="cap-privacy">
-          Your plan stays anonymous. Your company and deals are never part of it.
+          No one outside IOI sees your pay setup. Your company and deals are never part of it.
         </p>
       </div>
     );
@@ -275,7 +275,7 @@ export default function PlanCapture({
     <>
       {current && !compact && (
         <button type="button" className="btn-text cap-back" onClick={() => setStep('summary')}>
-          &larr; Back to your plan. It stays as it is until you confirm a new one.
+          &larr; Back. Nothing changes until you confirm something new.
         </button>
       )}
       <DescribeStep busy={busy} message={message} onRead={describe} onForm={() => setStep('form')} />

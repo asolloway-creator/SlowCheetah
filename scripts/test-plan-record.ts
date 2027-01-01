@@ -314,7 +314,7 @@ test('the welcome headline is the nearest thing to win or lose, and moves as the
   const qtd = (arr: number) => ({ saasArrBooked: arr, saasCommissionBooked: arr * 0.08 });
   assert.equal(head(standing(bonus, at(0), qtd(0), label)), 'Nothing booked yet this quarter.');
   assert.equal(head(standing(bonus, at(140000), qtd(140000), label)), '$10,000 more new ARR unlocks your Quarterly Bonus.');
-  assert.match(standing(bonus, at(140000), qtd(140000), label).lede, /^Worth \$9,000\. Your next quote can win it or lose it\./);
+  assert.match(standing(bonus, at(140000), qtd(140000), label).lede, /^Worth \$9,000\. Drag the discount/);
   assert.equal(head(standing(bonus, at(140000), null, label)), '$10,000 from your accelerator.', 'without the quarter in hand, the accelerator is next');
   assert.equal(head(standing(bonus, at(160000), qtd(160000), label)), 'Your Quarterly Bonus is locked in.', 'a locked-in bonus outranks being past the accelerator');
   assert.equal(head(standing(STEPPED, at(160000), null, label)), '$27,500 from your next accelerator step.');

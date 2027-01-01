@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { sellsEquipment, type CompPlan, type DealAccount, type Opening } from '@/lib/calc';
 import type { DealRow } from '@/lib/queries';
 import { fmtCredit, fmtDate, fmtMoney, revWord } from '@/lib/format';
@@ -62,12 +62,16 @@ export default function ClosedWon({
 }) {
   const periods = buildPeriods(plan, deals, goals, saved, timeZone, calendar.today);
   const now = periods.find((p) => p.current) ?? periods[periods.length - 1];
-  // The current period, or, while it has nothing yet, the latest one that does.
-  const fallback = [...periods].reverse().find((p) => p.count > 0 || p.before > 0) ?? now;
+  // The current period once it has a deal. Before then, in its first week (or
+  // while it has nothing at all), the last one with deals to read instead.
+  const early = Date.parse(calendar.today) - Date.parse(calendar.periodStart) < 7 * 86400000;
+  const closed = [...periods].reverse().find((p) => p.count > 0);
+  const opening =
+    now.count > 0 || (!early && now.before > 0) ? now : (closed ?? [...periods].reverse().find((p) => p.before > 0) ?? now);
   const [picked, setPicked] = useState<string | null>(null);
   const [lens, setLens] = useState<Lens>(initialLens);
   const [adding, setAdding] = useState(initialAdd);
-  const key = picked && periods.some((p) => p.key === picked) ? picked : now.count > 0 || now.before > 0 ? now.key : fallback.key;
+  const key = picked && periods.some((p) => p.key === picked) ? picked : opening.key;
   const at = periods.findIndex((p) => p.key === key);
   const bar = periods[at];
   const prev = at > 0 ? periods[at - 1] : null;
@@ -321,28 +325,29 @@ function DealRows({
                     {fmtMoney(earnedNow(bar.plan, d, bar.lift))}
                   </td>
                   <td className="cw-act">
-                    <span className="cd-actions">
+                    <RowMenu name={name}>
                       {onEdit && (
-                        <button type="button" className="cd-act is-edit" aria-label={`Change ${name}`} onClick={() => onEdit(d)}>
+                        <button type="button" className="cw-item" aria-label={`Change ${name}`} onClick={() => onEdit(d)}>
                           Edit
                         </button>
                       )}
                       {onUnbook && (
                         <button
                           type="button"
-                          className="cd-act"
+                          className="cw-item"
                           aria-label={`Unbook ${name}: back to your open quotes`}
-                          title="Back to your open quotes"
                           disabled={busy?.id === d.id}
                           onClick={() => void run(d.id, 'unbook', () => onUnbook(d))}
                         >
                           {busy?.id === d.id && busy.act === 'unbook' ? 'Unbooking…' : 'Unbook'}
+                          <span>Back to your open quotes</span>
                         </button>
                       )}
-                      <button type="button" className="cd-act" aria-label={`Delete ${name}`} disabled={busy?.id === d.id} onClick={() => void run(d.id, 'delete', () => onDelete(d.id))}>
+                      <button type="button" className="cw-item is-delete" aria-label={`Delete ${name}`} disabled={busy?.id === d.id} onClick={() => void run(d.id, 'delete', () => onDelete(d.id))}>
                         {busy?.id === d.id && busy.act === 'delete' ? 'Deleting…' : 'Delete'}
+                        <span>Removes it for good</span>
                       </button>
-                    </span>
+                    </RowMenu>
                   </td>
                 </tr>
               );
@@ -389,5 +394,36 @@ function DealRows({
         </p>
       )}
     </div>
+  );
+}
+
+/** A booked deal's actions, behind one button. A native popover, so Escape and
+ *  a click elsewhere close it, and the scrolling table can't clip it. */
+function RowMenu({ name, children }: { name: string; children: ReactNode }) {
+  const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button ref={button} type="button" className="cw-more" popoverTarget={id} aria-label={`Actions for ${name}`}>
+        <span aria-hidden="true">&middot;&middot;&middot;</span>
+      </button>
+      <div
+        id={id}
+        popover="auto"
+        className="cw-menu"
+        onBeforeToggle={(e) => {
+          const at = button.current?.getBoundingClientRect();
+          if (e.newState !== 'open' || !at) return;
+          const menu = e.currentTarget;
+          // Under the button, or over it near the bottom of the screen.
+          const up = window.innerHeight - at.bottom < 190;
+          menu.style.right = `${Math.max(8, window.innerWidth - at.right)}px`;
+          menu.style.top = up ? 'auto' : `${at.bottom + 6}px`;
+          menu.style.bottom = up ? `${window.innerHeight - at.top + 6}px` : 'auto';
+        }}
+      >
+        {children}
+      </div>
+    </>
   );
 }

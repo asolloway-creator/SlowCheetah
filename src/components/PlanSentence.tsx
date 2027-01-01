@@ -334,7 +334,7 @@ export default function PlanSentence({
   const target = arr ? fmt(p.quota) : `${p.quota.toLocaleString('en-US')} unit${p.quota === 1 ? '' : 's'}`;
   const isBlank = !demo && !plan && JSON.stringify(p) === JSON.stringify(BLANK_PLAN);
   const readout = isBlank
-    ? 'Pick a preset above, or start on the fields below. This line fills in as you go.'
+    ? 'Pick an example above, or start on the fields below. This line fills in as you go.'
     : `You're ${article} ${p.role_name || 'rep'} working toward a ${noun}ly quota of ${target}. ${planSentence(p)}.`;
 
   const kickerOn = p.quarterly_kicker !== null;
@@ -368,16 +368,18 @@ export default function PlanSentence({
 
   return (
     <div className="plan">
-      <h1 className="page-title">Your plan</h1>
+      <h1 className="page-title">How you’re paid</h1>
       <p className="plan-intro">
         {!demo && !plan
-          ? 'Set your plan once. It takes two minutes, and everything stays editable.'
+          ? 'Set it once. It takes two minutes, and everything stays editable.'
           : 'Pick the shape closest to yours, then put in your numbers. Everything stays editable, and every deal recalculates.'}
       </p>
 
+      <h2 className="section-h">Start from an example</h2>
       <PresetTiles selected={preset} onSelect={choose} />
 
-      <p className="plan-readout">{readout}</p>
+      {/* Stays in view, so the setup is read back as it's typed. */}
+      <p className={`plan-readout${isBlank ? '' : ' is-following'}`}>{readout}</p>
 
       <h2 className="section-h">Role &amp; quota</h2>
       <TextField id="role" label="Role name" value={p.role_name} onChange={(v) => set('role_name', v)} placeholder="Account Executive" />
@@ -567,7 +569,7 @@ export default function PlanSentence({
         />
       </div>
       <p className="field-note">
-        A second, independent bonus some plans stack on top of the accelerator above. Cross a set % of the
+        A second, independent bonus some companies stack on top of the accelerator above. Cross a set % of the
         quarter&rsquo;s new ARR target and it pays out: a kicker on the whole quarter&rsquo;s SaaS commission, or a
         fixed amount.
       </p>
@@ -632,7 +634,7 @@ export default function PlanSentence({
 
       <h2 className="section-h">About your company</h2>
       <p className="field-note">
-        Optional, never required to save. Only used later to compare your plan against others shaped like it.
+        Optional, never required to save. Only used later to compare your pay against others shaped like it.
         Company size is stored as a band, never an exact headcount, and no company name is ever captured.
       </p>
       <div className="field-grid">
@@ -664,7 +666,7 @@ export default function PlanSentence({
           {msg.error ?? (msg.ok ? 'Saved. Every deal now recalculates against it.' : '')}
         </p>
         <button type="button" className="btn btn-primary" disabled={pending} onClick={submit}>
-          {pending ? 'Saving…' : demo ? 'Use this plan' : 'Save my plan'}
+          {pending ? 'Saving…' : demo ? 'Use these numbers' : 'Save'}
         </button>
       </div>
     </div>

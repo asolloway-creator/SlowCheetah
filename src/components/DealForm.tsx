@@ -56,6 +56,12 @@ export default function DealForm({
 }) {
   // How each line's discount is typed: a percent, or the price quoted.
   const [modes, setModes] = useState<Record<Line, DiscountMode>>({ software: 'pct', services: 'pct', hardware: 'pct' });
+  // On a phone the one-time lines stay folded until the deal has them.
+  const [added, setAdded] = useState<{ ot?: boolean; hw?: boolean }>({});
+  const add = (id: 'ot' | 'hw') => {
+    setAdded((a) => ({ ...a, [id]: true }));
+    requestAnimationFrame(() => document.getElementById(id)?.focus());
+  };
   const d = deal.subscriptionDiscountPct;
   const acv = deal.subMode === 'acv';
   const listAnnual = acv ? deal.subscription : deal.subscription * 12;
@@ -243,8 +249,8 @@ export default function DealForm({
       </h2>
       <p className="deal-plan-line">
         {planSentence(plan)} ·{' '}
-        <Link className="btn-text" href="/plan">
-          Your plan
+        <Link className="btn-text" href="/pay">
+          How you’re paid
         </Link>
       </p>
     </div>
@@ -267,7 +273,7 @@ export default function DealForm({
         </b>{' '}
         Change any input and the result card moves with it.
       </p>
-      <ul className="chips" aria-label="Your plan">
+      <ul className="chips" aria-label="How you’re paid">
         {planSentence(plan)
           .split(' · ')
           .map((part) => (
@@ -340,7 +346,7 @@ export default function DealForm({
               </div>
             )}
           </div>
-          <div className={`deal-row${otOver && !(otOver.kind === 'usual' && otOver.pts < 0) ? ' is-over' : ''}`}>
+          <div className={`deal-row${otOver && !(otOver.kind === 'usual' && otOver.pts < 0) ? ' is-over' : ''}${!deal.oneTime && !added.ot ? ' is-tucked' : ''}`}>
             <NumField
               id="ot"
               label={otName}
@@ -370,7 +376,7 @@ export default function DealForm({
             )}
           </div>
           {hw && (
-            <div className={`deal-row${hwOver && !(hwOver.kind === 'usual' && hwOver.pts < 0) ? ' is-over' : ''}`}>
+            <div className={`deal-row${hwOver && !(hwOver.kind === 'usual' && hwOver.pts < 0) ? ' is-over' : ''}${!hwAmount && !added.hw ? ' is-tucked' : ''}`}>
               <NumField
                 id="hw"
                 label="Equipment"
@@ -399,6 +405,20 @@ export default function DealForm({
                 </div>
               )}
             </div>
+          )}
+          {((!deal.oneTime && !added.ot) || (hw && !hwAmount && !added.hw)) && (
+            <p className="deal-adds">
+              {!deal.oneTime && !added.ot && (
+                <button type="button" className="btn btn-secondary" onClick={() => add('ot')}>
+                  + Add services
+                </button>
+              )}
+              {hw && !hwAmount && !added.hw && (
+                <button type="button" className="btn btn-secondary" onClick={() => add('hw')}>
+                  + Add equipment
+                </button>
+              )}
+            </p>
           )}
           {/* Units only change anything on a plan whose quota is units. */}
           {plan.quota_basis === 'units' && <div className="deal-row deal-row-units">{units}</div>}

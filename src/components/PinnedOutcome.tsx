@@ -17,12 +17,15 @@ export default function PinnedOutcome({
   figureText,
   tone,
   hidden,
+  cost = null,
 }: {
   targetId: string;
   name: string;
   figureText: string;
   tone: Tone;
   hidden: boolean;
+  /** What the discounts left on the table, beside what the deal pays. */
+  cost?: string | null;
 }) {
   // Where the figure is: on screen, scrolled up past the bar, or still
   // below (a phone, where the fields come before the card).
@@ -52,8 +55,14 @@ export default function PinnedOutcome({
           document.getElementById(targetId)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
         }}
       >
-        <span className="pinned-name">{name}</span>
+        <span className="pinned-name">{cost ? 'Earned' : name}</span>
         <span className={`pinned-figure is-${tone}`}>{figureText}</span>
+        {cost && (
+          <span className="pinned-cost">
+            <span className="pinned-name">Left</span>
+            <span className="pinned-figure is-red">{cost}</span>
+          </span>
+        )}
         <svg className="pinned-up" viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <path d="M10 15V5M5 9.5 10 4.5l5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>

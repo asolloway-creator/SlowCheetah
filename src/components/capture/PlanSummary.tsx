@@ -34,10 +34,10 @@ export default function PlanSummary({
 
   return (
     <div className="cap">
-      <h1 className="page-title">Your plan</h1>
+      <h1 className="page-title">How you’re paid</h1>
       <p className="plan-intro">What IOI runs every deal on. Changes to what you sell and your limits save as you make them.</p>
 
-      <section className="cap-readback" aria-label="Your plan">
+      <section className="cap-readback" aria-label="How you’re paid">
         {groups.map((g) => (
           <div key={g.title} className="cap-group">
             <h2 className="cap-group-h">{g.title}</h2>
@@ -66,10 +66,10 @@ export default function PlanSummary({
         <h2 id="cap-change-h" className="cap-change-h">
           Has how you&rsquo;re paid changed?
         </h2>
-        <p>Your plan above stays exactly as it is until you confirm a new one.</p>
+        <p>What’s above stays exactly as it is until you confirm a change.</p>
         <div className="cap-change-acts">
           <button type="button" className="btn btn-secondary" onClick={onDescribe}>
-            Describe the new plan
+            Describe it again
           </button>
           <button type="button" className="btn-text" onClick={onForm}>
             Adjust the numbers
@@ -80,11 +80,11 @@ export default function PlanSummary({
       {(filed || forget === 'done') && (
         <div className="cap-forget">
           {forget === 'done' ? (
-            <p role="status">Removed. The plans you confirmed are gone from IOI. Your working plan stays here.</p>
+            <p role="status">Removed. The pay setups you confirmed are gone from IOI. Your working one stays here.</p>
           ) : forget === 'confirm' || forget === 'busy' || forget === 'failed' ? (
             <>
               <p>
-                This removes every plan you’ve confirmed with IOI. Your working plan stays here so your deals still calculate.
+                This removes every pay setup you’ve confirmed with IOI. Your working one stays here so your deals still calculate.
               </p>
               {forget === 'failed' && <p className="is-red">That didn’t go through. Try again.</p>}
               <div className="cap-forget-actions">
@@ -106,9 +106,9 @@ export default function PlanSummary({
             </>
           ) : (
             <p>
-              You’ve confirmed this plan. <Link href="/plans-and-privacy">How IOI handles your plan</Link> ·{' '}
+              You’ve confirmed this. <Link href="/pay-and-privacy">How IOI handles your pay details</Link> ·{' '}
               <button type="button" className="btn-text" onClick={() => setForget('confirm')}>
-                Remove my plan
+                Remove my pay setup
               </button>
             </p>
           )}

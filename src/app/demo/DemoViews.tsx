@@ -5,6 +5,7 @@ import { DEMO_PLAN } from '@/lib/calc';
 import { Shell } from '@/app/AccountViews';
 import DealStage from '@/components/DealStage';
 import HowItWorks from '@/components/HowItWorks';
+import QuickCalc from '@/components/QuickCalc';
 import { ClosingCta, LandingHero, WhyIoi } from '@/components/Landing';
 import { OPENING_PTD, OPENING_QTD, SAMPLE } from '@/components/opening';
 
@@ -13,8 +14,9 @@ const noSave = async () => ({});
 
 /**
  * Signed out, everyone gets the same home page: the pitch beside the sample
- * card playing its story, How it works, and the closing ask. A plan of your own
- * lives in an account ("Put your plan in" creates one); nothing is kept in the
+ * card playing its story, a calculator for the visitor's own numbers, How it
+ * works, why IOI and the closing ask.
+ * Your own numbers live in an account ("See your own numbers" creates one); nothing is kept in the
  * browser.
  */
 export function DemoDeal() {
@@ -37,8 +39,9 @@ export function DemoDeal() {
         initialDeal={SAMPLE}
         intro={<LandingHero />}
       />
-      <WhyIoi />
+      <QuickCalc />
       <HowItWorks />
+      <WhyIoi />
       <ClosingCta />
     </Shell>
   );

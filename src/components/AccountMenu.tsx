@@ -49,7 +49,7 @@ export default function AccountMenu({ email, current }: { email: string; current
     <div className="acct" ref={ref}>
       <button
         type="button"
-        className={`acct-btn${current === '/plan' ? ' is-current' : ''}`}
+        className={`acct-btn${current === '/pay' ? ' is-current' : ''}`}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
@@ -65,8 +65,8 @@ export default function AccountMenu({ email, current }: { email: string; current
       {open && (
         <div className="acct-menu" role="menu">
           <p className="acct-email">{email}</p>
-          <Link role="menuitem" className="acct-item" href="/plan" onClick={() => setOpen(false)}>
-            Your plan
+          <Link role="menuitem" className="acct-item" href="/pay" onClick={() => setOpen(false)}>
+            How you’re paid
           </Link>
           {admin && (
             <Link role="menuitem" className="acct-item" href="/admin" onClick={() => setOpen(false)}>

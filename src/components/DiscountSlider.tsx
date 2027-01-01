@@ -40,6 +40,7 @@ export default function DiscountSlider({
   resetKey = '',
   inline = false,
   bare = false,
+  anchor = null,
 }: {
   id: string;
   label: string;
@@ -82,6 +83,9 @@ export default function DiscountSlider({
   inline?: boolean;
   /** sm without the value bubble: the typed field above shows the number. */
   bare?: boolean;
+  /** The rep's own discount to hold to (limit, target or usual): the prompt
+   *  offers it in place of 0%. lg only. */
+  anchor?: { pct: number; words: string } | null;
 }) {
   const words =
     lineKind === 'accelerator'
@@ -342,10 +346,10 @@ export default function DiscountSlider({
           </button>
         ) : (
           zeroPrompt &&
-          value > 0 &&
+          value > (anchor?.pct ?? 0) &&
           !disabled && (
-            <button type="button" className="btn-text slider-prompt" onClick={() => jumpTo(0)}>
-              Hold the line. Try 0% &rarr;
+            <button type="button" className="btn-text slider-prompt" onClick={() => jumpTo(anchor?.pct ?? 0)}>
+              {anchor ? `Try ${anchor.words}` : 'Hold the line. Try 0%'} &rarr;
             </button>
           )
         )}

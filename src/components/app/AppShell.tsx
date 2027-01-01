@@ -2,7 +2,7 @@
 
 import Link, { useLinkStatus } from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import AccountMenu from '@/components/AccountMenu';
 import { MarkRing } from '@/components/Wordmark';
 import { Icon, type IconName } from '@/components/app/icons';
@@ -21,9 +21,18 @@ export const VIEWS: { key: Exclude<View, 'plan'>; label: string; title: string; 
   { key: 'closed', label: 'Closed Won', title: 'Closed Won', icon: 'closed', path: '/closed' },
 ];
 
+/** Wide enough for the menu to stay open beside the page (globals.css agrees). */
+const WIDE = '(min-width: 1361px)';
+function onWide(changed: () => void) {
+  const q = window.matchMedia(WIDE);
+  q.addEventListener('change', changed);
+  return () => q.removeEventListener('change', changed);
+}
+
 /**
- * The signed-in frame: a sidebar of views, collapsed to icons by default
- * (it opens over the page on hover or focus, and can be pinned open), a top
+ * The signed-in frame: a sidebar of views, open with its labels on a wide
+ * screen and collapsed to icons on a narrower one (where it opens over the
+ * page on hover or focus); the rep can pin it either way. Then a top
  * bar with the view's name, the ARR | MRR switch and New deal, and the view
  * itself. On a phone the sidebar is a drawer behind a menu button.
  * `href` turns a view into a link (fixtures point it at themselves).
@@ -33,9 +42,9 @@ export default function AppShell({
   email,
   unit,
   onUnit,
-  href = (v) => (v === 'plan' ? '/plan' : VIEWS.find((x) => x.key === v)!.path),
+  href = (v) => (v === 'plan' ? '/pay' : VIEWS.find((x) => x.key === v)!.path),
   title,
-  pinned: pinnedAtLoad = false,
+  pinned: pinnedAtLoad = null,
   find = [],
   badges = {},
   children,
@@ -48,15 +57,18 @@ export default function AppShell({
   href?: (v: View) => string;
   /** Overrides the view's own name in the top bar. */
   title?: string;
-  /** The sidebar pinned open (from the cookie). */
-  pinned?: boolean;
+  /** The sidebar pinned open (from the cookie); null if the rep never chose. */
+  pinned?: boolean | null;
   /** What the top bar's search can find (quotes, accounts, booked deals). */
   find?: FindItem[];
   /** A count on a menu item: what's waiting there. `label` is read aloud. */
   badges?: Partial<Record<View, { text: string; tone: 'red' | 'sun'; label: string }>>;
   children: ReactNode;
 }) {
-  const [pinned, setPinned] = useState(pinnedAtLoad);
+  const [choice, setChoice] = useState(pinnedAtLoad);
+  const wide = useSyncExternalStore(onWide, () => window.matchMedia(WIDE).matches, () => false);
+  // Until the rep chooses, the stylesheet opens it on a wide screen (is-auto).
+  const pinned = choice ?? wide;
   const [drawer, setDrawer] = useState(false);
   // Each page builds its own menu, so a click would throw the open one away and
   // the new one would reopen after the hover delay: open, shut, open. The
@@ -105,7 +117,7 @@ export default function AppShell({
 
   function pin() {
     const next = !pinned;
-    setPinned(next);
+    setChoice(next);
     document.cookie = `${NAV_COOKIE}=${next ? '1' : '0'}; path=/; max-age=31536000; samesite=lax`;
   }
 
@@ -120,7 +132,7 @@ export default function AppShell({
         </button>
       </span>
     ) : null;
-  const heading = title ?? (view === 'plan' ? 'Your plan' : VIEWS.find((v) => v.key === view)!.title);
+  const heading = title ?? (view === 'plan' ? 'How you’re paid' : VIEWS.find((v) => v.key === view)!.title);
   const go = () => {
     setDrawer(false);
     try {
@@ -129,7 +141,7 @@ export default function AppShell({
   };
 
   return (
-    <div className={`as${pinned ? ' is-pinned' : ''}${drawer ? ' is-drawer' : ''}${hold ? ' is-hold' : ''}`}>
+    <div className={`as${choice === true ? ' is-pinned' : choice === null ? ' is-auto' : ''}${drawer ? ' is-drawer' : ''}${hold ? ' is-hold' : ''}`}>
       <nav ref={navRef} className="as-nav" aria-label="IOI" onMouseLeave={() => setHold(false)}>
         <div className="as-brand">
           <Link href={href('home')} className="as-logo" aria-label="IOI home" onClick={go}>
@@ -171,10 +183,10 @@ export default function AppShell({
           {unitSwitch('as-unit-nav')}
           <Link href={href('plan')} className="as-item" aria-current={view === 'plan' ? 'page' : undefined} onClick={go}>
             <Icon name="plan" />
-            <span className="as-label">Your plan</span>
+            <span className="as-label">How you’re paid</span>
           </Link>
           <nav className="as-legal" aria-label="About IOI">
-            <Link href="/plans-and-privacy">How IOI handles your plan</Link>
+            <Link href="/pay-and-privacy">How IOI handles your pay details</Link>
             <Link href="/privacy">Privacy</Link>
             <Link href="/terms">Terms</Link>
           </nav>
@@ -195,7 +207,7 @@ export default function AppShell({
               <span aria-hidden="true">+</span>
               <span className="as-new-label">New deal</span>
             </button>
-            {email ? <AccountMenu email={email} current={view === 'plan' ? '/plan' : '/'} /> : <span className="as-skel-dot" aria-hidden="true" />}
+            {email ? <AccountMenu email={email} current={view === 'plan' ? '/pay' : '/'} /> : <span className="as-skel-dot" aria-hidden="true" />}
           </div>
         </header>
         <main className="app as-main">{children}</main>

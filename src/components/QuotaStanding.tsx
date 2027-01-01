@@ -17,6 +17,7 @@ export default function QuotaStanding({
   credit,
   atList,
   lastPeriod = false,
+  toGoSaid = false,
   extra,
 }: {
   plan: CompPlan;
@@ -25,6 +26,8 @@ export default function QuotaStanding({
   /** The same credit at full price, shown beside it when a discount moves it. */
   atList?: number;
   lastPeriod?: boolean;
+  /** What's still to go is already said beside this block. */
+  toGoSaid?: boolean;
   /** One more muted line (new ARR, on a plan whose quota isn't in revenue). */
   extra?: ReactNode;
 }) {
@@ -40,7 +43,9 @@ export default function QuotaStanding({
     ? `Takes you past quota${s.over > 0 ? `, ${fmtCredit(plan, s.over)} over it` : ''}.`
     : s.wasPast
       ? `Already past quota${lastPeriod ? ` that ${noun}` : ''}.`
-      : `${fmtCredit(plan, s.toGo)} to go after it.`;
+      : toGoSaid
+        ? ''
+        : `${fmtCredit(plan, s.toGo)} to go after it.`;
   const note = (
     <>
       <b>Adds {adds}</b>

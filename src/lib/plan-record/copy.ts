@@ -348,13 +348,13 @@ export const NOTE_TEXT: Record<Note, string> = {
   mrr_quota_as_arr: '',
   mrr_rate_as_annual: '',
   as_quarterly: 'Run as a quarterly quota, so accelerators reset every quarter. Yours don’t.',
-  tcv_as_first_year: 'Run on first-year value, so multi-year deals read lower than your plan pays.',
+  tcv_as_first_year: 'Run on first-year value, so multi-year deals read lower than you’re actually paid.',
   quota_exclusion: '',
   one_time_from_rates: '',
   one_time_above_base: 'IOI can’t pay one-time charges above your base rate yet.',
   one_time_on_mrr_plan: 'IOI’s months-of-MRR math doesn’t pay on one-time charges yet.',
   other_business_rate: 'IOI treats every deal as new business for now.',
-  marginal_split: 'IOI pays the deal that crosses the line fully at the new rate. Your plan splits that one deal.',
+  marginal_split: 'IOI pays the deal that crosses the line fully at the new rate. Your pay splits that one deal.',
   more_steps: 'IOI can’t run this step yet, so pay past it will read low.',
   floor: 'Deals below that line will read high here.',
   discount_rule: 'Deeply discounted deals will read high here.',
@@ -397,7 +397,7 @@ export function limitCopy(limit: Limit, r: PlanRecord): LimitCopy {
       const q = amount !== null ? quotaAmount(r, Math.round(amount / (half ? 2 : 4))) : null;
       return {
         title: `IOI doesn’t run ${half ? 'half-year' : 'annual'} quotas yet.`,
-        body: `Your plan is saved as ${half ? 'half-yearly' : 'annual'}. To see numbers now, run it as a quarterly quota${q ? ` of ${q}` : ''}. Accelerators would then reset every quarter, which yours don’t.`,
+        body: `Your quota is saved as ${half ? 'half-yearly' : 'annual'}. To see numbers now, run it as a quarterly quota${q ? ` of ${q}` : ''}. Accelerators would then reset every quarter, which yours don’t.`,
         choice: { label: 'Run it quarterly', key: 'as_quarterly' },
       };
     }
@@ -405,32 +405,32 @@ export function limitCopy(limit: Limit, r: PlanRecord): LimitCopy {
     case 'basis_tcv':
       return {
         title: 'IOI works in first-year value today.',
-        body: 'Your plan counts total contract value. To see numbers now, treat it as first-year value. Multi-year deals will read lower than your plan pays.',
+        body: 'You’re paid on total contract value. To see numbers now, treat it as first-year value. Multi-year deals will read lower than you’re actually paid.',
         choice: { label: 'Use first-year value', key: 'tcv_as_first_year' },
       };
     case 'measure_other':
       return {
         title: `IOI can’t run quotas on ${MEASURE_WORDS[r.quota.measure]} yet.`,
-        body: 'Your plan is saved as described. You can still set rough numbers yourself with the form.',
+        body: 'It’s saved as you described it. You can still set rough numbers yourself with the form.',
         choice: null,
       };
     case 'method_flat':
       return {
         title: 'IOI can’t run flat per-deal pay yet.',
-        body: 'Your plan is saved as described. You can still set rough numbers yourself with the form.',
+        body: 'It’s saved as you described it. You can still set rough numbers yourself with the form.',
         choice: null,
       };
     case 'method_margin':
     case 'basis_other':
       return {
         title: 'IOI can’t run commission on margin or revenue yet.',
-        body: 'Your plan is saved as described. You can still set rough numbers yourself with the form.',
+        body: 'It’s saved as you described it. You can still set rough numbers yourself with the form.',
         choice: null,
       };
     default:
       return {
         title: 'IOI couldn’t match how your deals pay to its math yet.',
-        body: 'Your plan is saved as described. You can still set rough numbers yourself with the form.',
+        body: 'It’s saved as you described it. You can still set rough numbers yourself with the form.',
         choice: null,
       };
   }

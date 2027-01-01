@@ -71,10 +71,10 @@ export default function SavedStep({
         <span className="mark-dot" aria-hidden="true" />
         Saved
       </p>
-      <h1 className="page-title">{calculable ? 'Your plan is in.' : 'Your plan is saved.'}</h1>
+      <h1 className="page-title">{calculable ? 'You’re set up.' : 'It’s saved.'}</h1>
       <p className="plan-intro">
         {calculable
-          ? 'Every deal now runs on your plan: what it pays, what a discount costs you, and where your accelerator kicks in.'
+          ? 'Every deal now runs on how you’re paid: what it pays, what a discount costs you, and where your accelerator kicks in.'
           : 'IOI can’t run the numbers on it yet. It will as soon as it can, without asking you again.'}
       </p>
 
@@ -106,7 +106,7 @@ export default function SavedStep({
             A little more about you
           </h2>
           <p className="cap-context-note">
-            Optional. It helps IOI put your plan in context.
+            Optional. It helps IOI put your pay in context.
           </p>
 
           <ChipGroup label="Your role" options={CONTEXT_ROLE_LEVELS} value={c.role_level} onPick={(v) => set('role_level', v)} />

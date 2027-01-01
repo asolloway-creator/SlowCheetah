@@ -113,9 +113,9 @@ async function priceForBooking(userId: string, input: DealInput, meta: BookMeta 
   try {
     plan = await getCompPlan(userId);
   } catch {
-    return { error: 'Could not load your comp plan. Try again in a moment.' } as const;
+    return { error: 'Could not load how you’re paid. Try again in a moment.' } as const;
   }
-  if (!plan) return { error: 'Set up your comp plan before saving a deal.' } as const;
+  if (!plan) return { error: 'Tell IOI how you’re paid before saving a deal.' } as const;
   const compPlan = plan;
 
   const deal = cleanDeal(input);
@@ -333,7 +333,7 @@ export async function deleteDealAction(id: string): Promise<Result> {
 
 export async function savePlanAction(input: CompPlan): Promise<Result> {
   const { supabase, user } = await currentUser();
-  if (!user) return { error: 'Sign in to save your plan.' };
+  if (!user) return { error: 'Sign in to save your pay setup.' };
 
   const n = (v: unknown, lo = 0) => (Number.isFinite(Number(v)) ? Math.max(lo, Number(v)) : NaN);
 
@@ -477,9 +477,9 @@ export async function saveOpeningAction(input: OpeningInput): Promise<Result> {
   try {
     plan = await getCompPlan(user.id);
   } catch {
-    return { error: 'Could not load your comp plan. Try again in a moment.' };
+    return { error: 'Could not load how you’re paid. Try again in a moment.' };
   }
-  if (!plan) return { error: 'Set up your comp plan first.' };
+  if (!plan) return { error: 'Tell IOI how you’re paid first.' };
 
   const credit = Number(input.credit);
   const quarterArr = input.quarterArr === null || input.quarterArr === undefined ? null : Number(input.quarterArr);
@@ -530,10 +530,10 @@ export async function saveRateAction(rate: number | null): Promise<Result> {
   try {
     plan = await getCompPlan(user.id);
   } catch {
-    return { error: 'Could not load your comp plan. Try again in a moment.' };
+    return { error: 'Could not load how you’re paid. Try again in a moment.' };
   }
-  if (!plan) return { error: 'Set up your comp plan first.' };
-  if (plan.commission_style !== 'percent') return { error: 'Your plan pays in months of MRR, so there’s no rate to set.' };
+  if (!plan) return { error: 'Tell IOI how you’re paid first.' };
+  if (plan.commission_style !== 'percent') return { error: 'You’re paid in months of MRR, so there’s no rate to set.' };
   if (rate !== null && !(Number.isFinite(rate) && rate > 0 && rate <= 100)) return { error: 'Enter a rate between 0% and 100%.' };
 
   const tz = await repTimeZone();
@@ -558,7 +558,7 @@ export async function saveRateAction(rate: number | null): Promise<Result> {
  */
 export async function savePlanSetupAction(input: { sellsEquipment: boolean; limits: Record<string, unknown> }): Promise<Result> {
   const { supabase, user } = await currentUser();
-  if (!user) return { error: 'Sign in to change your plan.' };
+  if (!user) return { error: 'Sign in to change your pay setup.' };
   const limits: Record<string, number> = {};
   for (const line of LINES) {
     const n = input?.limits?.[line];

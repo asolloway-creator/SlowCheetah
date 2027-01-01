@@ -23,12 +23,15 @@ export default function QuarterStrip({
   quarter,
   quarterDaysLeft,
   recap,
+  said = false,
 }: {
   plan: CompPlan;
   qtd: QuarterToDate;
   quarter: QuarterView;
   quarterDaysLeft: number;
   recap?: ReactNode;
+  /** The headline above already says how far the bonus is. */
+  said?: boolean;
 }) {
   const kicker = plan.quarterly_kicker!;
   const s = quarterlyKickerSummary(plan, qtd);
@@ -81,7 +84,7 @@ export default function QuarterStrip({
           <p className="qs-value">{value}</p>
         </div>
         <div className="qs-notes">
-          <p className="kpi-note">{note}</p>
+          {!said && <p className="kpi-note">{note}</p>}
           {pace && <p className="kpi-note kpi-pace">{pace}</p>}
         </div>
       </header>
@@ -100,20 +103,29 @@ export default function QuarterStrip({
         {quarter.months.map((m) => (
           <li key={m.key} className={`qs-month is-${m.state}`} aria-current={m.state === 'now' ? 'date' : undefined}>
             <span className="qs-m-name">{m.label}</span>
-            <span className="qs-m-arr">{m.state === 'ahead' ? 'Ahead' : `${fmt(m.arr)}${word === 'MRR' ? ' MRR' : ''}`}</span>
-            <span className="qs-m-note">{monthNote(m.state, m.arr, third, fmt)}</span>
+            {/* A month still to come is only its name on the timeline. */}
+            {m.state !== 'ahead' && (
+              <>
+                <span className="qs-m-arr">{`${fmt(m.arr)}${word === 'MRR' ? ' MRR' : ''}`}</span>
+                <span className="qs-m-note">{monthNote(m.state, m.arr, third, fmt)}</span>
+              </>
+            )}
           </li>
         ))}
       </ol>
-      {quarter.before > 0 && <p className="qs-before">Includes {fmt(quarter.before)} you booked before IOI.</p>}
+      {quarter.before > 0 && (
+        <p className="qs-before">
+          <i className="qs-key" aria-hidden="true" />
+          Striped: {fmt(quarter.before)} you booked before IOI
+        </p>
+      )}
       {recap}
     </section>
   );
 }
 
 /** One line under a month: where it stands against a third of the way to the bonus. */
-function monthNote(state: 'past' | 'now' | 'ahead', arr: number, third: number, fmt: (n: number) => string): string {
-  if (state === 'ahead') return 'Still to come';
+function monthNote(state: 'past' | 'now', arr: number, third: number, fmt: (n: number) => string): string {
   if (state === 'now') return arr > 0 ? 'So far' : 'Nothing booked yet';
   const d = arr - third;
   if (Math.abs(d) < 1) return 'Right on bonus pace';

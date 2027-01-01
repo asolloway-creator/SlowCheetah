@@ -12,7 +12,7 @@ export function Doc({ title, lede, updated, children }: { title: string; lede: R
         Last updated {updated}. Questions: <a href="mailto:privacy@tryioi.com?subject=IOI%3A%20privacy">privacy@tryioi.com</a>
       </p>
       <nav className="doc-nav" aria-label="Related pages">
-        <Link href="/plans-and-privacy">How IOI handles your plan</Link>
+        <Link href="/pay-and-privacy">How IOI handles your pay details</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>
       </nav>

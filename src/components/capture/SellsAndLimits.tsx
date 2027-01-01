@@ -97,7 +97,7 @@ export default function SellsAndLimits({ plan, onSave }: { plan: CompPlan; onSav
             No
           </button>
         </span>
-        {ownRate && <span className="sl-note">Your plan pays equipment its own rate, so it has its own line.</span>}
+        {ownRate && <span className="sl-note">You’re paid a separate rate on equipment, so it has its own line.</span>}
       </div>
 
       <ul className="sl-lines">

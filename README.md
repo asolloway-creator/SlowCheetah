@@ -96,7 +96,7 @@ narrative are where the time goes, not the fields.
 **Next feature, scoped but not built:** let a rep describe their plan in free
 text and have an LLM map it onto the *existing* `CompPlan` fields — a better
 front door to the same three shapes, not a new calculation engine. The
-plain-English readout at the top of `/plan` is the natural confirmation
+plain-English readout at the top of `/pay` is the natural confirmation
 surface: show what was understood before anything is saved, same as a human
 would double-check it. When the description doesn't fit any current shape,
 say so rather than force-fitting it — that's the same "tell me where this
@@ -135,7 +135,7 @@ free-text description would go to a third-party API (Anthropic) to parse.
   sticker cost and commission cost only exists because the plan weights
   revenue types differently, which the old single-metric plan couldn't show.
 - Demo → signup import: a visitor who customizes their plan in the
-  browser-only demo and then signs up no longer loses it. `/plan` mounts
+  browser-only demo and then signs up no longer loses it. `/pay` mounts
   `ImportDemoPlan` above the blank-state form
   ([plan/page.tsx](src/app/plan/page.tsx)) whenever a signed-in user has no
   saved plan; it does a side-effect-free `peekDemoState()` read

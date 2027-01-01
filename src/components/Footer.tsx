@@ -17,7 +17,7 @@ export default function Footer({ quiet = false }: { quiet?: boolean }) {
               </p>
             )}
             <nav className="footer-links" aria-label="About IOI">
-              <Link href="/plans-and-privacy">How IOI handles your plan</Link>
+              <Link href="/pay-and-privacy">How IOI handles your pay details</Link>
               <Link href="/privacy">Privacy</Link>
               <Link href="/terms">Terms</Link>
             </nav>

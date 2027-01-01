@@ -27,7 +27,7 @@ import {
 } from './actions';
 import PipelineHome from '@/components/PipelineHome';
 import type { View } from '@/components/app/AppShell';
-import { NAV_COOKIE } from '@/components/app/nav';
+import { NAV_COOKIE, navChoice } from '@/components/app/nav';
 
 /** A search param as one string, or undefined. */
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -43,7 +43,7 @@ export default async function Workspace({ view, search = {} }: { view: View; sea
   if (!user) redirect(view === 'home' ? '/login' : `/login?next=/${view}`);
 
   const plan = await getCompPlan(user.id);
-  if (!plan) redirect('/plan');
+  if (!plan) redirect('/pay');
   const timeZone = await repTimeZone();
   const calendar = calendarInZone(plan.period, timeZone);
   // A sign-by offer that ran out goes back to its own numbers before anything reads it.
@@ -77,7 +77,7 @@ export default async function Workspace({ view, search = {} }: { view: View; sea
     <PipelineHome
       view={view}
       email={user.email ?? ''}
-      navPinned={(await cookies()).get(NAV_COOKIE)?.value === '1'}
+      navPinned={navChoice((await cookies()).get(NAV_COOKIE)?.value)}
       open={{ quote: one(search.quote), deal: one(search.deal), fresh: one(search.new), lens: one(search.lens), add: one(search.add) }}
       plan={plan}
       ptd={ptd}

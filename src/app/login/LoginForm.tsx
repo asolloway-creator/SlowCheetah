@@ -147,8 +147,8 @@ export default function LoginForm({ mode, next = '/' }: { mode: 'signin' | 'sign
       <h1 className="page-title">{signup ? 'Create your account' : 'Sign in'}</h1>
       <p className="auth-copy">
         {signup
-          ? 'Then tell IOI how you’re paid, once, and every deal you price runs on your plan. We’ll email you a link and a code; there’s no password.'
-          : 'Your plan, your deals and where you stand, on any device. We’ll email you a link and a code; there’s no password.'}
+          ? 'Then tell IOI how you’re paid, once, and every deal you price runs on it. We’ll email you a link and a code; there’s no password.'
+          : 'Your pay setup, your deals and where you stand, on any device. We’ll email you a link and a code; there’s no password.'}
       </p>
       <form className="auth-form" onSubmit={onSubmit} noValidate={false}>
         {error && <p className="auth-error">{error}</p>}
@@ -171,7 +171,7 @@ export default function LoginForm({ mode, next = '/' }: { mode: 'signin' | 'sign
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@company.com"
+              placeholder="you@gmail.com"
               required
               autoComplete="email"
               autoFocus

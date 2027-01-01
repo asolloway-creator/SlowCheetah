@@ -61,7 +61,7 @@ export default function CheckStep({
 
   return (
     <div className="cap">
-      <h1 className="page-title">Here’s your plan.</h1>
+      <h1 className="page-title">Here’s how you’re paid.</h1>
       <p className="plan-intro">Make sure this is how you’re paid. If anything’s off, fix it here. Nothing counts until you confirm.</p>
 
       {asking.length > 0 && (
@@ -99,7 +99,7 @@ export default function CheckStep({
         );
       })}
 
-      <section className="cap-readback" aria-label="Your plan, read back">
+      <section className="cap-readback" aria-label="How you’re paid, read back">
         {groups.map((g) => (
           <div key={g.title} className="cap-group">
             <h2 className="cap-group-h">{g.title}</h2>
@@ -132,9 +132,9 @@ export default function CheckStep({
         <section className="cap-example" aria-label="A worked example">
           <p className="eyebrow">
             <span className="mark-dot" aria-hidden="true" />
-            Your plan on one deal
+            Your pay on one deal
           </p>
-          <p className="cap-example-deal">On {example.deal}, your plan pays</p>
+          <p className="cap-example-deal">On {example.deal}, you’d be paid</p>
           <div className="cap-example-figs">
             <div className="cap-fig">
               <span className="cap-fig-label">{example.after === null ? 'On that deal' : 'Before your accelerator'}</span>
@@ -170,7 +170,7 @@ export default function CheckStep({
       )}
       <div className="cap-actions">
         <button type="button" className="btn btn-primary btn-lg" disabled={blocked || confirming} onClick={onConfirm}>
-          {confirming ? 'Saving' : m.plan || blocked ? 'Yes, that’s my plan' : 'Save my plan'}
+          {confirming ? 'Saving' : m.plan || blocked ? 'Yes, that’s right' : 'Save my pay setup'}
         </button>
         <button type="button" className="btn-text" onClick={onForm}>
           Adjust the numbers
@@ -186,8 +186,8 @@ export default function CheckStep({
           <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" strokeWidth="1.5" />
         </svg>
         <span>
-          Your plan stays anonymous. Your words are discarded once they’re read, and your company and deals are never part of it.{' '}
-          <Link href="/plans-and-privacy">How IOI handles your plan</Link>
+          No one outside IOI sees your pay setup. Your words are discarded once they’re read, and your company and deals are never part of it.{' '}
+          <Link href="/pay-and-privacy">How IOI handles your pay details</Link>
         </span>
       </p>
     </div>
@@ -267,7 +267,7 @@ function CorrectBox({
                 Updating
               </>
             ) : (
-              'Update my plan'
+              'Update it'
             )}
           </button>
         </div>

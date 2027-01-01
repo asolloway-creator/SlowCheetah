@@ -23,7 +23,6 @@ export default function NeedsYou({
   left,
   openHref,
   pipelineHref,
-  deskHref,
   checkBacks = [],
   onReopen,
   onDismiss,
@@ -38,7 +37,6 @@ export default function NeedsYou({
   /** A quote on the deal desk. */
   openHref: (quoteId: string) => string;
   pipelineHref: string;
-  deskHref: string;
   /** Lost deals whose check-back day has come. */
   checkBacks?: LostDeal[];
   onReopen?: (ids: string[]) => Promise<{ error?: string }>;
@@ -46,6 +44,8 @@ export default function NeedsYou({
 }) {
   const needs = needsYou(plan, ptd, qtd, quotes, accounts, today, left);
   const top = needs.slice(0, SHOWN);
+  // Nothing to act on: no box at all.
+  if (!top.length && !checkBacks.length) return null;
   return (
     <section className="ny" aria-labelledby="ny-h">
       <header className="ny-head">
@@ -58,34 +58,26 @@ export default function NeedsYou({
           </Link>
         )}
       </header>
-      {top.length > 0 || checkBacks.length > 0 ? (
-        <ul className="ny-list">
-          <CheckBacks deals={checkBacks} onReopen={onReopen} onDismiss={onDismiss} />
-          {top.map((n) => (
-            <li key={n.key} className={`ny-row is-${n.kind}`}>
-              <div className="ny-main">
-                <p className="ny-name">
-                  <Link href={openHref(n.quoteId)} className="as-deal-link">
-                    {n.label}
-                  </Link>
-                  <span className={`ph-flag is-${n.kind === 'must' ? 'must' : n.kind}`}>{NEED_WORDS[n.kind]}</span>
-                </p>
-                <p className="ny-why">{n.why}</p>
-              </div>
-              <p className="ny-pay">
-                <b>{fmtMoney(n.pay)}</b>
-                <span>in commission</span>
+      <ul className="ny-list">
+        <CheckBacks deals={checkBacks} onReopen={onReopen} onDismiss={onDismiss} />
+        {top.map((n) => (
+          <li key={n.key} className={`ny-row is-${n.kind}`}>
+            <div className="ny-main">
+              <p className="ny-name">
+                <Link href={openHref(n.quoteId)} className="as-deal-link">
+                  {n.label}
+                </Link>
+                <span className={`ph-flag is-${n.kind === 'must' ? 'must' : n.kind}`}>{NEED_WORDS[n.kind]}</span>
               </p>
-            </li>
-          ))}
-        </ul>
-      ) : quotes.length > 0 ? (
-        <p className="ny-clear">Nothing needs you right now. Every open decision has a date ahead and a recent touch.</p>
-      ) : (
-        <p className="ny-clear">
-          No open quotes yet. <Link href={deskHref}>Price a deal</Link> and save it, and what needs you shows here.
-        </p>
-      )}
+              <p className="ny-why">{n.why}</p>
+            </div>
+            <p className="ny-pay">
+              <b>{fmtMoney(n.pay)}</b>
+              <span>in commission</span>
+            </p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

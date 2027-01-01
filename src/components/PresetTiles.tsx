@@ -13,7 +13,7 @@ export default function PresetTiles({
 }) {
   return (
     <fieldset className="tiles">
-      <legend className="sr-only">Plan shape</legend>
+      <legend className="sr-only">Shape of your pay</legend>
       {PRESETS.map((p) => (
         <label key={p.id} className="tile">
           <input

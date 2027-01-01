@@ -47,7 +47,7 @@ export default function PipelineHome({
   email = '',
   linkBase,
   open = {},
-  navPinned = false,
+  navPinned = null,
   plan,
   ptd,
   qtd,
@@ -89,8 +89,8 @@ export default function PipelineHome({
   linkBase?: string;
   /** What the deal desk opens on: a quote, a booked deal to change, or a new deal (a stamp). */
   open?: { quote?: string; deal?: string; fresh?: string; lens?: string; add?: string };
-  /** The sidebar pinned open (the rep's choice, from a cookie). */
-  navPinned?: boolean;
+  /** The sidebar pinned open (the rep's choice, from a cookie); null if unmade. */
+  navPinned?: boolean | null;
   plan: CompPlan;
   ptd: PeriodToDate;
   qtd: QuarterToDate | null;
@@ -309,6 +309,9 @@ export default function PipelineHome({
         targets={targets}
         quarter={quarterNow}
         lastCredit={lastCredit}
+        quotes={quotes}
+        accounts={accounts}
+        deskHref={to('deals')}
         needs={
           <NeedsYou
             plan={paying}
@@ -320,7 +323,6 @@ export default function PipelineHome({
             left={calendar.daysLeft}
             openHref={(id) => to('deals', `quote=${id}`)}
             pipelineHref={to('pipeline')}
-            deskHref={to('deals')}
             checkBacks={lostDeals.filter((d) => d.checkBackOn && d.checkBackOn <= calendar.today)}
             onReopen={onReopenQuotes}
             onDismiss={onDismissCheckBack}
