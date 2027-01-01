@@ -15,7 +15,7 @@ export default async function PlansAndPrivacyPage() {
       <Doc
         title="How IOI handles your plan"
         lede="Commission software is built for the company: it tracks what you’re owed once a deal is done. IOI is built for you. It shows what a deal pays before you sign it, what a discount will cost you, and where your next accelerator is. To do that it needs your plan’s rules, and it treats them carefully."
-        updated="October 5, 2026"
+        updated="January 1, 2027"
       >
         <DocSection title="What IOI keeps">
           <ul>
@@ -36,7 +36,7 @@ export default async function PlansAndPrivacyPage() {
         <DocSection title="What stays out">
           <ul>
             <li>
-              <b>Your plan document</b>, or anything else from your employer. IOI asks how you’re paid, in your own words.
+              <b>Files or documents.</b> There’s nothing to upload. IOI only takes what you type or say about how you’re paid.
             </li>
             <li>
               <b>Your company’s name</b>, your customers, or anyone’s name. IOI never asks for them.
@@ -59,7 +59,7 @@ export default async function PlansAndPrivacyPage() {
             reports. No one ever sees yours, and IOI never shares or sells an individual plan.
           </p>
           <p>
-            <b>Remove my plan</b>, on <Link href="/plan">your plan page</Link>, removes every plan you’ve shared. Signed in,
+            <b>Remove my plan</b>, on <Link href="/plan">your plan page</Link>, removes every plan you’ve confirmed. Signed in,
             you can also delete your account from the <Link href="/privacy">privacy page</Link>.
           </p>
         </DocSection>

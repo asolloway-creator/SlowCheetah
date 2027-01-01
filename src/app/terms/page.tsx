@@ -5,7 +5,7 @@ import { Doc, DocSection } from '@/components/Doc';
 
 export const metadata = {
   title: 'Terms · IOI',
-  description: 'The terms for using IOI and for the plans you choose to share.',
+  description: 'The terms for using IOI and for the pay details you describe.',
 };
 
 export default async function TermsPage() {
@@ -15,7 +15,7 @@ export default async function TermsPage() {
       <Doc
         title="Terms"
         lede="Using IOI means agreeing to these terms. They’re short on purpose."
-        updated="September 30, 2026"
+        updated="January 1, 2027"
       >
         <DocSection title="IOI’s numbers are estimates">
           <p>
@@ -25,15 +25,16 @@ export default async function TermsPage() {
           </p>
         </DocSection>
 
-        <DocSection title="Sharing your plan">
-          <p>When you confirm a plan, you’re telling IOI that:</p>
+        <DocSection title="Describing your pay">
+          <p>
+            There’s nothing to upload. You type or say how you’re paid, and IOI turns that into rules and numbers. When you
+            confirm them, you’re telling IOI that:
+          </p>
           <ul>
-            <li>it describes your own pay, as best you know it;</li>
-            <li>you’re allowed to share it, and sharing it doesn’t break a confidentiality duty you owe anyone;</li>
-            <li>
-              it doesn’t include your employer’s documents or confidential business information, such as customer names,
-              pricing or financial results, or anyone’s name.
-            </li>
+            <li>they describe your own pay, as best you know it;</li>
+            <li>what you typed or said is your own description, in your own words;</li>
+            <li>telling IOI how you’re paid doesn’t break a confidentiality promise you’ve made;</li>
+            <li>it leaves out company names, customer names, anyone’s name, price lists and financial results.</li>
           </ul>
         </DocSection>
 

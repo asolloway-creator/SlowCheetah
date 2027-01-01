@@ -6,7 +6,7 @@ import DeleteAccount from '@/components/DeleteAccount';
 
 export const metadata = {
   title: 'Privacy · IOI',
-  description: 'What IOI collects, why, who helps run it, and how to remove what you’ve shared.',
+  description: 'What IOI collects, why, who helps run it, and how to remove what you’ve told it.',
 };
 
 export default async function PrivacyPage() {
@@ -16,7 +16,7 @@ export default async function PrivacyPage() {
       <Doc
         title="Privacy"
         lede="IOI is a small, independent tool. This is what it collects, why, and who helps run it. The short version: your deals stay yours, your words are never kept, and your plan is only ever counted anonymously."
-        updated="October 5, 2026"
+        updated="January 1, 2027"
       >
         <DocSection title="Without an account">
           <p>
@@ -75,11 +75,11 @@ export default async function PrivacyPage() {
         <DocSection title="Remove or delete">
           <ul>
             <li>
-              <b>Remove my plan</b> on <Link href="/plan">your plan page</Link> removes every plan you’ve shared.
+              <b>Remove my plan</b> on <Link href="/plan">your plan page</Link> removes every plan you’ve confirmed.
             </li>
             <li>
               <b>Delete my account</b>, below when you’re signed in, removes your account and everything saved with it,
-              including every plan you’ve shared. You can also email{' '}
+              including every plan you’ve confirmed. You can also email{' '}
               <a href="mailto:privacy@tryioi.com?subject=IOI%3A%20delete%20my%20account">privacy@tryioi.com</a> from the
               address you sign in with, and it’s done within 30 days.
             </li>

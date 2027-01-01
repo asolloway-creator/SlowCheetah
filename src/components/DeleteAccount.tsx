@@ -22,7 +22,7 @@ export default function DeleteAccount() {
   return (
     <div className="doc-callout">
       <p>
-        This deletes your account, your plan, your saved deals and every plan you’ve shared with IOI. It can’t be undone.
+        This deletes your account, your plan, your saved deals and every plan you’ve confirmed with IOI. It can’t be undone.
       </p>
       {error && <p className="is-red">{error}</p>}
       <div className="cap-forget-actions">
